@@ -14,11 +14,11 @@ class AppColors {
   static const Color secondaryLight = Color(0xFFF3E5AB);
   static const Color secondaryDark = Color(0xFFAA8C2C);
 
-  // Background Gradient (فاتح: أبيض لرمادي، غامق: كحلي لأسود)
-  static const Color bgLightStart = Color(0xFFF8FAFC);
-  static const Color bgLightEnd = Color(0xFFE2E8F0);
-  static const Color bgDarkStart = Color(0xFF0B192C);
-  static const Color bgDarkEnd = Color(0xFF060F1A);
+  // 👇 رجعنا الأسماء القديمة عشان الشاشات تشتغل
+  static const Color backgroundLight = Color(0xFFF8FAFC);
+  static const Color backgroundLightEnd = Color(0xFFE2E8F0);
+  static const Color backgroundDark = Color(0xFF0B192C);
+  static const Color backgroundDarkEnd = Color(0xFF060F1A);
 
   // Surface
   static const Color surfaceLight = Color(0xFFFFFFFF);
@@ -56,20 +56,20 @@ class AppTheme {
         onSecondary: Colors.black,
         onSurface: AppColors.textPrimaryLight,
       ),
-      scaffoldBackgroundColor: AppColors.bgLightStart,
+      scaffoldBackgroundColor: AppColors.backgroundLight,
       textTheme: _buildTextTheme(base.textTheme, AppColors.textPrimaryLight),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent, // شفاف عشان ياخد لون الخلفية
+        backgroundColor: Colors.transparent,
         foregroundColor: AppColors.textPrimaryLight,
         elevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
         color: AppColors.surfaceLight,
-        elevation: 2, // ظل خفيف
+        elevation: 2,
         shadowColor: Colors.black.withValues(alpha: 0.05),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16), // حواف دايرية أكتر
+          borderRadius: BorderRadius.circular(16),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -117,7 +117,7 @@ class AppTheme {
         onSecondary: Colors.black,
         onSurface: AppColors.textPrimaryDark,
       ),
-      scaffoldBackgroundColor: AppColors.bgDarkStart,
+      scaffoldBackgroundColor: AppColors.backgroundDark,
       textTheme: _buildTextTheme(base.textTheme, AppColors.textPrimaryDark),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
