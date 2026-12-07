@@ -99,19 +99,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Logo
+                          // ── اللوجو ──
                           Center(
                             child: Container(
-                              width: 100,
-                              height: 100,
+                              width: 140,
+                              height: 140,
                               decoration: BoxDecoration(
                                 color: AppColors.primary,
-                                borderRadius: BorderRadius.circular(20),
+                                borderRadius: BorderRadius.circular(28),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.primary.withValues(alpha: 0.3),
+                                    blurRadius: 20,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
                               ),
-                              child: const Icon(
-                                Icons.business_center,
-                                size: 56,
-                                color: AppColors.secondary,
+                              padding: const EdgeInsets.all(16),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(20),
+                                child: Image.asset(
+                                  'assets/images/logo.jpeg',
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return const Icon(
+                                      Icons.business_center,
+                                      size: 64,
+                                      color: AppColors.secondary,
+                                    );
+                                  },
+                                ),
                               ),
                             ),
                           ),
