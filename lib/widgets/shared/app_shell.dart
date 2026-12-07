@@ -37,8 +37,8 @@ class AppShell extends StatelessWidget {
         body: Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
               colors: gradientColors,
             ),
           ),
@@ -51,8 +51,8 @@ class AppShell extends StatelessWidget {
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
             colors: gradientColors,
           ),
         ),
@@ -67,7 +67,7 @@ class AppShell extends StatelessWidget {
   }
 }
 
-// 👇 دالة لفتح الـ Drawer من أي مكان
+// 👇 دالة لفتح الـ Drawer من أي مكان في التطبيق
 void openAppDrawer() {
   appScaffoldKey.currentState?.openDrawer();
 }
@@ -100,21 +100,33 @@ class AppSidebar extends StatelessWidget {
               children: [
                 Row(
                   children: [
+                    // 👇 اللوجو
                     Container(
-                      padding: const EdgeInsets.all(8),
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
                         color: AppColors.secondary,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(
-                        Icons.work_outline,
-                        color: Colors.black,
-                        size: 20,
+                      padding: const EdgeInsets.all(4),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.asset(
+                          'assets/images/logo.webp',
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) {
+                            return const Icon(
+                              Icons.business_center_rounded,
+                              color: Colors.black,
+                              size: 24,
+                            );
+                          },
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
                     const Text(
-                      'KIYA LIGHTING', // 👈 تم تحديث اسم الشركة
+                      'KIYA LIGHTING',
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
@@ -137,19 +149,20 @@ class AppSidebar extends StatelessWidget {
           // ── عناصر القائمة ──
           Expanded(
             child: Scrollbar(
+              controller: ScrollController(),
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 children: [
                   _NavItem(
                     titleKey: 'nav_dashboard',
-                    icon: Icons.dashboard_outlined,
+                    icon: Icons.dashboard_rounded,
                     route: '/dashboard',
                     currentRoute: currentRoute,
                     isMobile: isMobile,
                   ),
                   _ExpandableNavItem(
                     titleKey: 'nav_employees',
-                    icon: Icons.people_outline,
+                    icon: Icons.people_rounded,
                     currentRoute: currentRoute,
                     isMobile: isMobile,
                     subItems: const [
@@ -165,14 +178,14 @@ class AppSidebar extends StatelessWidget {
                   ),
                   _NavItem(
                     titleKey: 'nav_products',
-                    icon: Icons.inventory_2_outlined,
+                    icon: Icons.inventory_2_rounded,
                     route: '/products',
                     currentRoute: currentRoute,
                     isMobile: isMobile,
                   ),
                   _ExpandableNavItem(
                     titleKey: 'nav_inventory',
-                    icon: Icons.warehouse_outlined,
+                    icon: Icons.warehouse_rounded,
                     currentRoute: currentRoute,
                     isMobile: isMobile,
                     subItems: const [
@@ -192,7 +205,7 @@ class AppSidebar extends StatelessWidget {
                   ),
                   _ExpandableNavItem(
                     titleKey: 'nav_sales',
-                    icon: Icons.point_of_sale_outlined,
+                    icon: Icons.point_of_sale_rounded,
                     currentRoute: currentRoute,
                     isMobile: isMobile,
                     subItems: const [
@@ -205,49 +218,49 @@ class AppSidebar extends StatelessWidget {
                   ),
                   _NavItem(
                     titleKey: 'nav_accounting',
-                    icon: Icons.calculate_outlined,
+                    icon: Icons.calculate_rounded,
                     route: '/accounting',
                     currentRoute: currentRoute,
                     isMobile: isMobile,
                   ),
                   _NavItem(
                     titleKey: 'nav_reports',
-                    icon: Icons.bar_chart_outlined,
+                    icon: Icons.bar_chart_rounded,
                     route: '/reports',
                     currentRoute: currentRoute,
                     isMobile: isMobile,
                   ),
                   _NavItem(
                     titleKey: 'ai_business_hunter',
-                    icon: Icons.track_changes,
+                    icon: Icons.track_changes_rounded,
                     route: '/ai-business-hunter',
                     currentRoute: currentRoute,
                     isMobile: isMobile,
                   ),
                   _NavItem(
                     titleKey: 'ai_assistant',
-                    icon: Icons.auto_awesome,
+                    icon: Icons.auto_awesome_rounded,
                     route: '/ai-assistant',
                     currentRoute: currentRoute,
                     isMobile: isMobile,
                   ),
                   _NavItem(
                     titleKey: 'nav_social_media',
-                    icon: Icons.forum_outlined,
+                    icon: Icons.forum_rounded,
                     route: '/social-media',
                     currentRoute: currentRoute,
                     isMobile: isMobile,
                   ),
                   _NavItem(
                     titleKey: 'whatsapp_admin',
-                    icon: Icons.admin_panel_settings_outlined,
+                    icon: Icons.admin_panel_settings_rounded,
                     route: '/whatsapp-admin',
                     currentRoute: currentRoute,
                     isMobile: isMobile,
                   ),
                   _NavItem(
                     titleKey: 'nav_settings',
-                    icon: Icons.settings_outlined,
+                    icon: Icons.settings_rounded,
                     route: '/settings',
                     currentRoute: currentRoute,
                     isMobile: isMobile,
@@ -293,7 +306,7 @@ class AppSidebar extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.logout, color: Colors.white70, size: 20),
+                  const Icon(Icons.logout_rounded, color: Colors.white70, size: 20),
                   const SizedBox(width: 16),
                   Text(
                     'logout'.tr(),
