@@ -60,7 +60,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(24),
                 child: Image.asset(
-                  'assets/images/logo.jpeg',
+                  'assets/images/logo.webp', // 👈 تم التغيير هنا
                   fit: BoxFit.contain,
                   errorBuilder: (context, error, stackTrace) {
                     return const Icon(
