@@ -21,7 +21,7 @@ import {
 const DRAFT_THRESHOLD = 60;
 const DRAFT_BATCH_SIZE = 3;            // ← 3 رسائل لكل طلب (أقل من حد 5 طلبات/دقيقة)
 const MAX_TOKENS_PER_CHUNK = 2000;     // ← مساحة كافية لـ 3 رسائل
-const DELAY_BETWEEN_CHUNKS_MS = 12000; // ← 12 ثانية انتظار (لضمان عدم تجاوز 5 طلبات/دقيقة)
+const DELAY_BETWEEN_CHUNKS_MS = 2000; // ← 12 ثانية انتظار (لضمان عدم تجاوز 5 طلبات/دقيقة)
 const MIN_MESSAGE_LENGTH = 20;
 
 // ── Country → language ─────────────────────
