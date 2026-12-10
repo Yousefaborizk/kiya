@@ -2,9 +2,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_theme.dart'; // مسار الثيم
-import '../providers/product_category_provider.dart';
-import '../providers/product_provider.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../providers/product_category_provider.dart'; // 👈 المسار الصح
+import '../providers/product_provider.dart'; // 👈 المسار الصح
 
 class ProductFilterBar extends ConsumerWidget {
   const ProductFilterBar({super.key});
@@ -14,20 +14,23 @@ class ProductFilterBar extends ConsumerWidget {
     final langCode = context.locale.languageCode;
     final filter = ref.watch(productFilterProvider);
     final categoriesAsync = ref.watch(productCategoriesListProvider);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.surfaceLight,
+        color: isDark ? theme.cardColor : AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderLight),
+        border: Border.all(
+          color: isDark ? Colors.white12 : AppColors.borderLight,
+        ),
       ),
       child: Wrap(
         spacing: 12,
         runSpacing: 12,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          // ── Category Filter ──────────────────────────
           categoriesAsync.when(
             data: (categories) => _FilterChip(
               label: 'category'.tr(),
@@ -50,9 +53,21 @@ class ProductFilterBar extends ConsumerWidget {
             ),
             error: (_, __) => const SizedBox.shrink(),
           ),
-
-          // ── Clear Filters ────────────────────────────
-          if (filter.categoryId != null || filter.search != null)
+          _FilterChip(
+            label: 'status'.tr(),
+            value: filter.status,
+            options: [
+              MapEntry('all'.tr(), null),
+              MapEntry('active'.tr(), 'active'),
+              MapEntry('inactive'.tr(), 'inactive'),
+            ],
+            onChanged: (value) {
+              ref.read(productFilterProvider.notifier).state = value == null
+                  ? filter.copyWith(clearStatus: true)
+                  : filter.copyWith(status: value);
+            },
+          ),
+          if (filter.categoryId != null || filter.status != null)
             TextButton.icon(
               onPressed: () {
                 ref.read(productFilterProvider.notifier).state =
@@ -82,6 +97,9 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     final currentLabel = options
         .firstWhere(
           (e) => e.value == value,
@@ -96,11 +114,15 @@ class _FilterChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: value != null
-              ? AppColors.primary.withValues(alpha: 0.1)
-              : AppColors.backgroundLight,
+              ? theme.colorScheme.primary.withValues(alpha: 0.1)
+              : (isDark
+                  ? Colors.white.withValues(alpha: 0.05)
+                  : AppColors.backgroundLight),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: value != null ? AppColors.primary : AppColors.borderLight,
+            color: value != null
+                ? theme.colorScheme.primary
+                : (isDark ? Colors.white12 : AppColors.borderLight),
           ),
         ),
         child: Row(
@@ -110,8 +132,8 @@ class _FilterChip extends StatelessWidget {
               '$label: $currentLabel',
               style: TextStyle(
                 color: value != null
-                    ? AppColors.primary
-                    : AppColors.textPrimaryLight,
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.onSurface,
                 fontSize: 13,
                 fontWeight: value != null ? FontWeight.bold : FontWeight.normal,
               ),
@@ -128,7 +150,7 @@ class _FilterChip extends StatelessWidget {
               child: Row(
                 children: [
                   if (e.value == value)
-                    const Icon(Icons.check, size: 18, color: AppColors.primary)
+                    Icon(Icons.check, size: 18, color: theme.colorScheme.primary)
                   else
                     const SizedBox(width: 18),
                   const SizedBox(width: 8),

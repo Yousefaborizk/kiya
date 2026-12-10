@@ -73,6 +73,7 @@ class _ProductsListScreenState extends ConsumerState<ProductsListScreen> {
     final productsAsync = ref.watch(productsListProvider);
     final categoriesAsync = ref.watch(productCategoriesListProvider);
     final langCode = context.locale.languageCode;
+    final theme = Theme.of(context);
 
     return AppShell(
       currentRoute: '/products',
@@ -82,10 +83,12 @@ class _ProductsListScreenState extends ConsumerState<ProductsListScreen> {
               ? TextField(
                   controller: _searchController,
                   autofocus: true,
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: theme.colorScheme.onSurface),
                   decoration: InputDecoration(
                     hintText: 'search_product_hint'.tr(),
-                    hintStyle: const TextStyle(color: Colors.white70),
+                    hintStyle: TextStyle(
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
                     border: InputBorder.none,
                   ),
                   onChanged: (value) {

@@ -4,57 +4,32 @@ import 'package:google_fonts/google_fonts.dart';
 class AppColors {
   AppColors._();
 
-  // ── Primary (Deep Navy Blue) ──────────────────────────
-  static const Color primary = Color(0xFF0B192C);
+  // ── Primary & Secondary ──
+  static const Color primary = Color(0xFF0B192C); // كحلي غامق جداً
   static const Color primaryLight = Color(0xFF1A365D);
-  static const Color primaryDark = Color(0xFF060F1A);
+  static const Color secondary = Color(0xFFD4AF37); // ذهبي
 
-  // ── Secondary (Premium Gold) ──────────────────────────
-  static const Color secondary = Color(0xFFD4AF37);
-  static const Color secondaryLight = Color(0xFFF3E5AB);
-  static const Color secondaryDark = Color(0xFFAA8C2C);
+  // ── Light Mode ──
+  static const Color backgroundLight = Color(0xFFF8FAFC); // خلفية فاتحة
+  static const Color backgroundLightEnd = Color(0xFFE2E8F0); // نهاية التدرج
+  static const Color surfaceLight = Color(0xFFFFFFFF);    // كروت بيضاء
+  static const Color textPrimaryLight = Color(0xFF0F172A); // نص كحلي غامق
+  static const Color textSecondaryLight = Color(0xFF475569); // نص رمادي غامق
+  static const Color borderLight = Color(0xFFCBD5E1);    // حدود واضحة
 
-  // ── Background (فاتح جداً عشان النصوص تبان) ─────────
-  static const Color backgroundLight = Color(0xFFF5F7FA); // رمادي فاتح جداً
-  static const Color backgroundLightEnd = Color(0xFFE2E8F0); // رمادي فاتح
-  static const Color surfaceLight = Color(0xFFFFFFFF);
+  // ── Dark Mode ──
+  static const Color backgroundDark = Color(0xFF060B14); // خلفية كحلية غامقة
+  static const Color backgroundDarkEnd = Color(0xFF0F172A); // نهاية التدرج
+  static const Color surfaceDark = Color(0xFF111827);    // كروت غامقة
+  static const Color textPrimaryDark = Color(0xFFF8FAFC); // نص أبيض
+  static const Color textSecondaryDark = Color(0xFF94A3B8); // نص رمادي فاتح
+  static const Color borderDark = Color(0xFF1F2937);    // حدود غامقة
 
-  static const Color backgroundDark = Color(0xFF0F172A); // كحلي غامق جداً
-  static const Color backgroundDarkEnd = Color(0xFF1E293B); // كحلي غامق
-  static const Color surfaceDark = Color(0xFF1E293B);
-
-  // ── Text ──────────────────────────────────────────────
-  static const Color textPrimaryLight = Color(0xFF1A1A1A);
-  static const Color textSecondaryLight = Color(0xFF6B7280);
-  static const Color textPrimaryDark = Color(0xFFF8FAFC);
-  static const Color textSecondaryDark = Color(0xFF94A3B8);
-
-  // ── Status ────────────────────────────────────────────
+  // ── Status ──
   static const Color success = Color(0xFF10B981);
   static const Color warning = Color(0xFFF59E0B);
   static const Color error = Color(0xFFEF4444);
   static const Color info = Color(0xFF3B82F6);
-
-  // ── Border ────────────────────────────────────────────
-  static const Color borderLight = Color(0xFFE2E8F0);
-  static const Color borderDark = Color(0xFF334155);
-
-  // ── Shadows ───────────────────────────────────────────
-  static final List<BoxShadow> shadowSm = [
-    BoxShadow(
-      color: Colors.black.withValues(alpha: 0.04),
-      blurRadius: 4,
-      offset: const Offset(0, 1),
-    ),
-  ];
-
-  static final List<BoxShadow> shadowMd = [
-    BoxShadow(
-      color: Colors.black.withValues(alpha: 0.06),
-      blurRadius: 12,
-      offset: const Offset(0, 4),
-    ),
-  ];
 }
 
 class AppTheme {
@@ -75,52 +50,66 @@ class AppTheme {
         onSecondary: Colors.black,
         onSurface: AppColors.textPrimaryLight,
       ),
-      scaffoldBackgroundColor: AppColors.backgroundLight,
+      // 👇 شفاف عشان الخلفية المتحركة تظهر تحته
+      scaffoldBackgroundColor: Colors.transparent, 
       textTheme: _buildTextTheme(base.textTheme, AppColors.textPrimaryLight),
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.primary, // 👈 كحلي واضح
-        foregroundColor: Colors.white,      // 👈 أيقونات ونصوص بيضاء
+        backgroundColor: Colors.transparent,
+        foregroundColor: AppColors.textPrimaryLight,
         elevation: 0,
         centerTitle: false,
+        scrolledUnderElevation: 0,
       ),
       cardTheme: CardThemeData(
         color: AppColors.surfaceLight,
-        elevation: 2,
-        shadowColor: Colors.black.withValues(alpha: 0.05),
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.borderLight),
+          side: BorderSide(color: AppColors.borderLight, width: 1),
         ),
+        margin: const EdgeInsets.only(bottom: 16),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
+          elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surfaceLight,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(8),
           borderSide: const BorderSide(color: AppColors.borderLight),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(8),
           borderSide: const BorderSide(color: AppColors.borderLight),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
+        labelStyle: const TextStyle(color: AppColors.textSecondaryLight),
+        hintStyle: const TextStyle(color: AppColors.textSecondaryLight),
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.borderLight,
         thickness: 1,
+      ),
+      iconTheme: const IconThemeData(
+        color: AppColors.textPrimaryLight,
+      ),
+      tabBarTheme: const TabBarThemeData(
+        labelColor: AppColors.primary,
+        unselectedLabelColor: AppColors.textSecondaryLight,
+        indicatorColor: AppColors.primary,
+        labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+        unselectedLabelStyle: TextStyle(fontWeight: FontWeight.normal, fontSize: 14),
       ),
     );
   }
@@ -140,52 +129,66 @@ class AppTheme {
         onSecondary: Colors.black,
         onSurface: AppColors.textPrimaryDark,
       ),
-      scaffoldBackgroundColor: AppColors.backgroundDark,
+      // 👇 شفاف عشان الخلفية المتحركة تظهر تحته
+      scaffoldBackgroundColor: Colors.transparent,
       textTheme: _buildTextTheme(base.textTheme, AppColors.textPrimaryDark),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF0F172A), // كحلي واضح جداً
-        foregroundColor: Colors.white,      // 👈 أيقونات ونصوص بيضاء
+        backgroundColor: Colors.transparent,
+        foregroundColor: AppColors.textPrimaryDark,
         elevation: 0,
         centerTitle: false,
+        scrolledUnderElevation: 0,
       ),
       cardTheme: CardThemeData(
         color: AppColors.surfaceDark,
-        elevation: 2,
-        shadowColor: Colors.black.withValues(alpha: 0.2),
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+          side: BorderSide(color: AppColors.borderDark, width: 1),
         ),
+        margin: const EdgeInsets.only(bottom: 16),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.secondary,
           foregroundColor: Colors.black,
+          elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.05),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.secondary, width: 2),
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: AppColors.secondary, width: 1.5),
         ),
+        labelStyle: const TextStyle(color: AppColors.textSecondaryDark),
+        hintStyle: const TextStyle(color: AppColors.textSecondaryDark),
       ),
       dividerTheme: DividerThemeData(
         color: Colors.white.withValues(alpha: 0.1),
         thickness: 1,
+      ),
+      iconTheme: const IconThemeData(
+        color: AppColors.textPrimaryDark,
+      ),
+      tabBarTheme: const TabBarThemeData(
+        labelColor: AppColors.secondary,
+        unselectedLabelColor: AppColors.textSecondaryDark,
+        indicatorColor: AppColors.secondary,
+        labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+        unselectedLabelStyle: TextStyle(fontWeight: FontWeight.normal, fontSize: 14),
       ),
     );
   }

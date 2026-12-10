@@ -9,6 +9,7 @@ import '../../providers/employee_provider.dart';
 import '../../providers/job_title_provider.dart';
 import '../../providers/salary_provider.dart';
 import '../../providers/service_providers.dart';
+import '../../widgets/shared/app_shell.dart'; // 👈 ضفنا AppShell
 
 class EmployeeProfileScreen extends ConsumerWidget {
   final String employeeId;
@@ -20,260 +21,267 @@ class EmployeeProfileScreen extends ConsumerWidget {
     final employeeAsync = ref.watch(employeeByIdProvider(employeeId));
     final currentSalaryAsync = ref.watch(currentSalaryProvider(employeeId));
     final jobTitlesAsync = ref.watch(jobTitlesListProvider);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('employee_profile'.tr()),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit),
-            tooltip: 'edit'.tr(),
-            onPressed: () => context.push('/employees/$employeeId/edit'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'refresh'.tr(),
-            onPressed: () {
-              ref.invalidate(employeeByIdProvider(employeeId));
-              ref.invalidate(currentSalaryProvider(employeeId));
-            },
-          ),
-        ],
-      ),
-      body: employeeAsync.when(
-        data: (employee) {
-          if (employee == null) {
-            return Center(child: Text('employee_not_found'.tr()));
-          }
+    // 👇 بنغلف الشاشة كلها بـ AppShell عشان تاخد الخلفية المتحركة
+    return AppShell(
+      currentRoute: '/employees', // عشان يبان في المنيو
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('employee_profile'.tr()),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.edit),
+              tooltip: 'edit'.tr(),
+              onPressed: () => context.push('/employees/$employeeId/edit'),
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: 'refresh'.tr(),
+              onPressed: () {
+                ref.invalidate(employeeByIdProvider(employeeId));
+                ref.invalidate(currentSalaryProvider(employeeId));
+              },
+            ),
+          ],
+        ),
+        body: employeeAsync.when(
+          data: (employee) {
+            if (employee == null) {
+              return Center(child: Text('employee_not_found'.tr()));
+            }
 
-          final jobTitleName = employee.jobTitleId != null
-              ? jobTitlesAsync.valueOrNull
-                  ?.where((t) => t.id == employee.jobTitleId)
-                  .firstOrNull
-                  ?.name
-              : null;
+            final jobTitleName = employee.jobTitleId != null
+                ? jobTitlesAsync.valueOrNull
+                    ?.where((t) => t.id == employee.jobTitleId)
+                    .firstOrNull
+                    ?.name
+                : null;
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // ── Header card ─────────────────────────
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 40,
-                              backgroundColor:
-                                  AppColors.primary.withValues(alpha: 0.1),
-                              child: Text(
-                                employee.fullName.isNotEmpty
-                                    ? employee.fullName[0].toUpperCase()
-                                    : '?',
-                                style: const TextStyle(
-                                  color: AppColors.primary,
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.bold,
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // ── Header card ─────────────────────────
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 40,
+                                backgroundColor: isDark
+                                    ? Colors.white.withValues(alpha: 0.1)
+                                    : AppColors.primary.withValues(alpha: 0.1),
+                                child: Text(
+                                  employee.fullName.isNotEmpty
+                                      ? employee.fullName[0].toUpperCase()
+                                      : '?',
+                                  style: TextStyle(
+                                    color: isDark ? Colors.white : AppColors.primary,
+                                    fontSize: 32,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 20),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              const SizedBox(width: 20),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      employee.fullName,
+                                      style: const TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      employee.employeeCode,
+                                      style: TextStyle(
+                                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                    if (jobTitleName != null) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        jobTitleName,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              _StatusBadge(status: employee.status),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // ── Current salary ──────────────────────
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    employee.fullName,
+                                    'current_salary'.tr(),
                                     style: const TextStyle(
-                                      fontSize: 22,
+                                      fontSize: 16,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    employee.employeeCode,
-                                    style: const TextStyle(
-                                      color: AppColors.textSecondaryLight,
-                                    ),
+                                  TextButton.icon(
+                                    onPressed: () => _showSalaryHistory(
+                                        context, ref, employeeId),
+                                    icon: const Icon(Icons.history, size: 18),
+                                    label: Text('salary_history'.tr()),
                                   ),
-                                  if (jobTitleName != null) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      jobTitleName,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
                                 ],
                               ),
-                            ),
-                            _StatusBadge(status: employee.status),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // ── Current salary ──────────────────────
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'current_salary'.tr(),
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                TextButton.icon(
-                                  onPressed: () => _showSalaryHistory(
-                                      context, ref, employeeId),
-                                  icon: const Icon(Icons.history, size: 18),
-                                  label: Text('salary_history'.tr()),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            currentSalaryAsync.when(
-                              data: (salary) => salary == null
-                                  ? Text(
-                                      'no_salary'.tr(),
-                                      style: const TextStyle(
-                                        color: AppColors.textSecondaryLight,
-                                      ),
-                                    )
-                                  : _SalarySummary(salary: salary),
-                              loading: () => const LinearProgressIndicator(),
-                              error: (e, _) => Text('error'.tr(args: ['$e'])),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // ── Details ─────────────────────────────
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'details'.tr(),
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                              const SizedBox(height: 8),
+                              currentSalaryAsync.when(
+                                data: (salary) => salary == null
+                                    ? Text(
+                                        'no_salary'.tr(),
+                                        style: TextStyle(
+                                          color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                        ),
+                                      )
+                                    : _SalarySummary(salary: salary),
+                                loading: () => const LinearProgressIndicator(),
+                                error: (e, _) => Text('error'.tr(args: ['$e'])),
                               ),
-                            ),
-                            const Divider(height: 24),
-                            _InfoRow(
-                                label: 'national_id'.tr(),
-                                value: employee.nationalId),
-                            _InfoRow(
-                                label: 'phone'.tr(), value: employee.phone),
-                            _InfoRow(
-                                label: 'email'.tr(), value: employee.email),
-                            _InfoRow(
-                                label: 'address'.tr(), value: employee.address),
-                            _InfoRow(
-                              label: 'birth_date'.tr(),
-                              value: employee.birthDate != null
-                                  ? _formatDate(employee.birthDate!)
-                                  : null,
-                            ),
-                            _InfoRow(
-                              label: 'gender'.tr(),
-                              value: employee.gender == 'male'
-                                  ? 'male'.tr()
-                                  : employee.gender == 'female'
-                                      ? 'female'.tr()
-                                      : null,
-                            ),
-                            _InfoRow(
-                              label: 'marital_status'.tr(),
-                              value: _maritalLabel(employee.maritalStatus),
-                            ),
-                            _InfoRow(
-                              label: 'hire_date'.tr(),
-                              value: employee.hireDate != null
-                                  ? _formatDate(employee.hireDate!)
-                                  : null,
-                            ),
-                            _InfoRow(
-                              label: 'contract_type'.tr(),
-                              value: _contractLabel(employee.contractType),
-                            ),
-                            _InfoRow(
-                                label: 'notes'.tr(), value: employee.notes),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 16),
 
-                    // ── Documents (placeholder) ─────────────
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'documents'.tr(),
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                      // ── Details ─────────────────────────────
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'details'.tr(),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
                                 ),
-                                TextButton.icon(
-                                  onPressed: () {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content:
-                                            Text('documents_coming_soon'.tr()),
-                                      ),
-                                    );
-                                  },
-                                  icon: const Icon(Icons.upload, size: 18),
-                                  label: Text('upload_document'.tr()),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'no_documents'.tr(),
-                              style: const TextStyle(
-                                color: AppColors.textSecondaryLight,
                               ),
-                            ),
-                          ],
+                              const Divider(height: 24),
+                              _InfoRow(
+                                  label: 'national_id'.tr(),
+                                  value: employee.nationalId),
+                              _InfoRow(
+                                  label: 'phone'.tr(), value: employee.phone),
+                              _InfoRow(
+                                  label: 'email'.tr(), value: employee.email),
+                              _InfoRow(
+                                  label: 'address'.tr(), value: employee.address),
+                              _InfoRow(
+                                label: 'birth_date'.tr(),
+                                value: employee.birthDate != null
+                                    ? _formatDate(employee.birthDate!)
+                                    : null,
+                              ),
+                              _InfoRow(
+                                label: 'gender'.tr(),
+                                value: employee.gender == 'male'
+                                    ? 'male'.tr()
+                                    : employee.gender == 'female'
+                                        ? 'female'.tr()
+                                        : null,
+                              ),
+                              _InfoRow(
+                                label: 'marital_status'.tr(),
+                                value: _maritalLabel(employee.maritalStatus),
+                              ),
+                              _InfoRow(
+                                label: 'hire_date'.tr(),
+                                value: employee.hireDate != null
+                                    ? _formatDate(employee.hireDate!)
+                                    : null,
+                              ),
+                              _InfoRow(
+                                label: 'contract_type'.tr(),
+                                value: _contractLabel(employee.contractType),
+                              ),
+                              _InfoRow(
+                                  label: 'notes'.tr(), value: employee.notes),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 16),
+
+                      // ── Documents (placeholder) ─────────────
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'documents'.tr(),
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: () {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content:
+                                              Text('documents_coming_soon'.tr()),
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.upload, size: 18),
+                                    label: Text('upload_document'.tr()),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'no_documents'.tr(),
+                                style: TextStyle(
+                                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('error'.tr(args: ['$e']))),
+            );
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(child: Text('error'.tr(args: ['$e']))),
+        ),
       ),
     );
   }
@@ -334,7 +342,7 @@ class EmployeeProfileScreen extends ConsumerWidget {
                                       : Icons.history,
                                   color: s.isCurrent
                                       ? AppColors.success
-                                      : AppColors.textSecondaryLight,
+                                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
                                 ),
                                 title: Text(
                                   '${s.basicSalary.toStringAsFixed(2)} ${s.currency}',
@@ -563,7 +571,7 @@ class _StatusBadge extends StatelessWidget {
         label = 'terminated'.tr();
         break;
       default:
-        color = AppColors.textSecondaryLight;
+        color = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5);
         label = status;
     }
     return Container(
@@ -590,15 +598,16 @@ class _SalarySummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           '${salary.netSalary.toStringAsFixed(2)} ${salary.currency}',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.bold,
-            color: AppColors.primary,
+            color: theme.colorScheme.primary,
           ),
         ),
         const SizedBox(height: 4),
@@ -608,9 +617,9 @@ class _SalarySummary extends StatelessWidget {
             salary.allowances.toStringAsFixed(2),
             salary.deductions.toStringAsFixed(2),
           ]),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
-            color: AppColors.textSecondaryLight,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
           ),
         ),
       ],
@@ -626,6 +635,7 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (value == null || value!.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -635,8 +645,8 @@ class _InfoRow extends StatelessWidget {
             width: 140,
             child: Text(
               label,
-              style: const TextStyle(
-                color: AppColors.textSecondaryLight,
+              style: TextStyle(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                 fontSize: 13,
               ),
             ),

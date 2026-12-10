@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../widgets/employee_form_fields.dart';
+import '../../../widgets/shared/app_shell.dart'; // 👈 ضفنا AppShell
 import '../models/product_model.dart';
 import '../providers/product_category_provider.dart';
 import '../providers/product_provider.dart';
@@ -145,7 +146,6 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       }
     } catch (e, stackTrace) {
       debugPrint('SAVE PRODUCT ERROR: $e');
-      debugPrint('STACK TRACE: $stackTrace');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -162,200 +162,210 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   @override
   Widget build(BuildContext context) {
     final categoriesAsync = ref.watch(productCategoriesListProvider);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEdit ? 'edit_product'.tr() : 'add_product'.tr()),
-        actions: [
-          TextButton.icon(
-            onPressed: _isSaving ? null : _save,
-            icon: _isSaving
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.save, color: Colors.white),
-            label: Text(
-              'save'.tr(),
-              style: const TextStyle(color: Colors.white),
+    // 👇 بنغلف الشاشة كلها بـ AppShell عشان تاخد الخلفية المتحركة
+    return AppShell(
+      currentRoute: '/products',
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_isEdit ? 'edit_product'.tr() : 'add_product'.tr()),
+          actions: [
+            TextButton.icon(
+              onPressed: _isSaving ? null : _save,
+              icon: _isSaving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Icon(Icons.save, color: isDark ? Colors.white : AppColors.primary),
+              label: Text(
+                'save'.tr(),
+                style: TextStyle(color: isDark ? Colors.white : AppColors.primary),
+              ),
             ),
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Form(
-              key: _formKey,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 900),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        FormSection(
-                          title: 'product_info'.tr(),
-                          children: [
-                            LabeledField(
-                              label: 'product_name'.tr(),
-                              child: TextFormField(
-                                controller: _nameCtrl,
-                                decoration: InputDecoration(
-                                  hintText: 'enter_product_name'.tr(),
-                                ),
-                                validator: (v) =>
-                                    (v == null || v.trim().isEmpty)
-                                        ? 'required'.tr()
-                                        : null,
-                              ),
-                            ),
-                            LabeledField(
-                              label: 'product_name_en'.tr(),
-                              child: TextFormField(
-                                controller: _nameEnCtrl,
-                                decoration: const InputDecoration(
-                                  hintText: 'Product Name (English)',
-                                ),
-                              ),
-                            ),
-                            LabeledField(
-                              label: 'product_name_zh'.tr(),
-                              child: TextFormField(
-                                controller: _nameZhCtrl,
-                                decoration: const InputDecoration(
-                                  hintText: 'Product Name (Chinese)',
-                                ),
-                              ),
-                            ),
-                            LabeledField(
-                              label: 'category'.tr(),
-                              child: categoriesAsync.when(
-                                data: (categories) =>
-                                    DropdownButtonFormField<String>(
-                                  initialValue: _categoryId,
-                                  decoration: const InputDecoration(),
-                                  items: [
-                                    DropdownMenuItem(
-                                      value: null,
-                                      child: Text('no_category'.tr()),
+          ],
+        ),
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : Form(
+                key: _formKey,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 900),
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              FormSection(
+                                title: 'product_info'.tr(),
+                                children: [
+                                  LabeledField(
+                                    label: 'product_name'.tr(),
+                                    child: TextFormField(
+                                      controller: _nameCtrl,
+                                      decoration: InputDecoration(
+                                        hintText: 'enter_product_name'.tr(),
+                                      ),
+                                      validator: (v) =>
+                                          (v == null || v.trim().isEmpty)
+                                              ? 'required'.tr()
+                                              : null,
                                     ),
-                                    ...categories.map(
-                                      (c) => DropdownMenuItem(
-                                        value: c.id,
-                                        child: Text(c.getLocalizedName(
-                                            context.locale.languageCode)),
+                                  ),
+                                  LabeledField(
+                                    label: 'product_name_en'.tr(),
+                                    child: TextFormField(
+                                      controller: _nameEnCtrl,
+                                      decoration: const InputDecoration(
+                                        hintText: 'Product Name (English)',
                                       ),
                                     ),
-                                  ],
-                                  onChanged: (v) =>
-                                      setState(() => _categoryId = v),
-                                ),
-                                loading: () => const LinearProgressIndicator(),
-                                error: (_, __) => Text('error_label'.tr()),
-                              ),
-                            ),
-                            LabeledField(
-                              label: 'unit'.tr(),
-                              child: TextFormField(
-                                controller: _unitCtrl,
-                                decoration: InputDecoration(
-                                  hintText: 'unit_hint'.tr(),
-                                ),
-                              ),
-                            ),
-                            LabeledField(
-                              label: 'description'.tr(),
-                              child: TextFormField(
-                                controller: _descCtrl,
-                                maxLines: 3,
-                                decoration: InputDecoration(
-                                  hintText: 'description_hint'.tr(),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const Divider(height: 32),
-                        FormSection(
-                          title: 'pricing'.tr(),
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: LabeledField(
-                                    label: 'purchase_price'.tr(),
+                                  ),
+                                  LabeledField(
+                                    label: 'product_name_zh'.tr(),
                                     child: TextFormField(
-                                      controller: _purchaseCtrl,
+                                      controller: _nameZhCtrl,
+                                      decoration: const InputDecoration(
+                                        hintText: 'Product Name (Chinese)',
+                                      ),
+                                    ),
+                                  ),
+                                  LabeledField(
+                                    label: 'category'.tr(),
+                                    child: categoriesAsync.when(
+                                      data: (categories) =>
+                                          DropdownButtonFormField<String>(
+                                        initialValue: _categoryId,
+                                        decoration: const InputDecoration(),
+                                        items: [
+                                          DropdownMenuItem(
+                                            value: null,
+                                            child: Text('no_category'.tr()),
+                                          ),
+                                          ...categories.map(
+                                            (c) => DropdownMenuItem(
+                                              value: c.id,
+                                              child: Text(c.getLocalizedName(
+                                                  context.locale.languageCode)),
+                                            ),
+                                          ),
+                                        ],
+                                        onChanged: (v) =>
+                                            setState(() => _categoryId = v),
+                                      ),
+                                      loading: () => const LinearProgressIndicator(),
+                                      error: (_, __) => Text('error_label'.tr()),
+                                    ),
+                                  ),
+                                  LabeledField(
+                                    label: 'unit'.tr(),
+                                    child: TextFormField(
+                                      controller: _unitCtrl,
+                                      decoration: InputDecoration(
+                                        hintText: 'unit_hint'.tr(),
+                                      ),
+                                    ),
+                                  ),
+                                  LabeledField(
+                                    label: 'description'.tr(),
+                                    child: TextFormField(
+                                      controller: _descCtrl,
+                                      maxLines: 3,
+                                      decoration: InputDecoration(
+                                        hintText: 'description_hint'.tr(),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const Divider(height: 32),
+                              FormSection(
+                                title: 'pricing'.tr(),
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: LabeledField(
+                                          label: 'purchase_price'.tr(),
+                                          child: TextFormField(
+                                            controller: _purchaseCtrl,
+                                            keyboardType: TextInputType.number,
+                                            decoration:
+                                                const InputDecoration(hintText: '0'),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: LabeledField(
+                                          label: 'selling_price'.tr(),
+                                          child: TextFormField(
+                                            controller: _sellingCtrl,
+                                            keyboardType: TextInputType.number,
+                                            decoration:
+                                                const InputDecoration(hintText: '0'),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  LabeledField(
+                                    label: 'min_stock_level'.tr(),
+                                    child: TextFormField(
+                                      controller: _minStockCtrl,
                                       keyboardType: TextInputType.number,
                                       decoration:
                                           const InputDecoration(hintText: '0'),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: LabeledField(
-                                    label: 'selling_price'.tr(),
+                                ],
+                              ),
+                              const Divider(height: 32),
+                              FormSection(
+                                title: 'notes'.tr(),
+                                children: [
+                                  LabeledField(
+                                    label: 'additional_notes'.tr(),
                                     child: TextFormField(
-                                      controller: _sellingCtrl,
-                                      keyboardType: TextInputType.number,
-                                      decoration:
-                                          const InputDecoration(hintText: '0'),
+                                      controller: _notesCtrl,
+                                      maxLines: 3,
+                                      decoration: InputDecoration(
+                                        hintText: 'notes_hint'.tr(),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                            LabeledField(
-                              label: 'min_stock_level'.tr(),
-                              child: TextFormField(
-                                controller: _minStockCtrl,
-                                keyboardType: TextInputType.number,
-                                decoration:
-                                    const InputDecoration(hintText: '0'),
+                                ],
                               ),
-                            ),
-                          ],
-                        ),
-                        const Divider(height: 32),
-                        FormSection(
-                          title: 'notes'.tr(),
-                          children: [
-                            LabeledField(
-                              label: 'additional_notes'.tr(),
-                              child: TextFormField(
-                                controller: _notesCtrl,
-                                maxLines: 3,
-                                decoration: InputDecoration(
-                                  hintText: 'notes_hint'.tr(),
+                              const SizedBox(height: 24),
+                              ElevatedButton.icon(
+                                onPressed: _isSaving ? null : _save,
+                                icon: const Icon(Icons.save),
+                                label: Text(
+                                  _isEdit ? 'update'.tr() : 'add_product'.tr(),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(vertical: 16),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-                        ElevatedButton.icon(
-                          onPressed: _isSaving ? null : _save,
-                          icon: const Icon(Icons.save),
-                          label: Text(
-                            _isEdit ? 'update'.tr() : 'add_product'.tr(),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 16),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }

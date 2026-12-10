@@ -30,6 +30,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
   @override
   Widget build(BuildContext context) {
     final customersAsync = ref.watch(customersListProvider);
+    final theme = Theme.of(context);
 
     return AppShell(
       currentRoute: '/sales/customers',
@@ -39,10 +40,12 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
               ? TextField(
                   controller: _searchController,
                   autofocus: true,
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: theme.colorScheme.onSurface),
                   decoration: InputDecoration(
                     hintText: 'search_customer_hint'.tr(),
-                    hintStyle: const TextStyle(color: Colors.white70),
+                    hintStyle: TextStyle(
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
                     border: InputBorder.none,
                   ),
                   onChanged: (value) {
@@ -126,8 +129,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                     color: AppColors.error,
                   ),
                   const SizedBox(height: 12),
-                  // هنا حطينا الإيرور الحقيقي بدل ما نستخدم الترجمة عشان نعرف إيه المشكلة
-                  Text('خطأ: $e'),
+                  Text('error_label'.tr(args: [e.toString()])),
                   const SizedBox(height: 12),
                   ElevatedButton(
                     onPressed: () => ref.invalidate(customersListProvider),
@@ -143,9 +145,6 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
   }
 }
 
-// ============================================
-// Customer Card
-// ============================================
 class _CustomerCard extends StatelessWidget {
   final CustomerModel customer;
   final VoidCallback onTap;
@@ -154,6 +153,9 @@ class _CustomerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     String? primaryPhone;
     if (customer.phones.isNotEmpty) {
       final primary = customer.phones.firstWhere(
@@ -174,13 +176,15 @@ class _CustomerCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 28,
-                backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                backgroundColor: isDark
+                    ? Colors.white.withValues(alpha: 0.1)
+                    : AppColors.primary.withValues(alpha: 0.1),
                 child: Text(
                   customer.name.isNotEmpty
                       ? customer.name[0].toUpperCase()
                       : '?',
-                  style: const TextStyle(
-                    color: AppColors.primary,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : AppColors.primary,
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
                   ),
@@ -210,26 +214,26 @@ class _CustomerCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       customer.customerCode ?? '-',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondaryLight,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                       ),
                     ),
                     if (primaryPhone != null) ...[
                       const SizedBox(height: 2),
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.phone,
                             size: 12,
-                            color: AppColors.textSecondaryLight,
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                           ),
                           const SizedBox(width: 4),
                           Text(
                             primaryPhone,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.textSecondaryLight,
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                             ),
                           ),
                         ],
@@ -253,9 +257,9 @@ class _CustomerCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right,
-                color: AppColors.textSecondaryLight,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
               ),
             ],
           ),
@@ -265,9 +269,6 @@ class _CustomerCard extends StatelessWidget {
   }
 }
 
-// ============================================
-// Type Badge
-// ============================================
 class _TypeBadge extends StatelessWidget {
   final String type;
   const _TypeBadge({required this.type});

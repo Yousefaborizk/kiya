@@ -36,7 +36,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.primary,
+      // 👇 لون صريح عشان ميبقاش شفاف
+      backgroundColor: AppColors.primary, 
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -60,7 +61,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(24),
                 child: Image.asset(
-                  'assets/images/logo.webp', // 👈 تم التغيير هنا
+                  'assets/images/logo.webp',
                   fit: BoxFit.contain,
                   errorBuilder: (context, error, stackTrace) {
                     return const Icon(

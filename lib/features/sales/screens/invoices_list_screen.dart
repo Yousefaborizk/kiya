@@ -108,6 +108,9 @@ class _InvoiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
@@ -130,8 +133,8 @@ class _InvoiceCard extends StatelessWidget {
             if (invoice.customerName != null) Text(invoice.customerName!),
             Text(
               '${invoice.total.toStringAsFixed(2)} EGP',
-              style: const TextStyle(
-                color: AppColors.primary,
+              style: TextStyle(
+                color: isDark ? Colors.white : AppColors.primary,
                 fontWeight: FontWeight.bold,
               ),
             ),

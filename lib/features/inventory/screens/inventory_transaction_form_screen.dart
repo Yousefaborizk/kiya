@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../features/products/providers/product_provider.dart';
 import '../../../utils/inventory_validators.dart';
 import '../../../widgets/employee_form_fields.dart';
+import '../../../widgets/shared/app_shell.dart'; // 👈 ضفنا AppShell
 import '../models/inventory_transaction_model.dart';
 import '../providers/inventory_provider.dart';
 import '../providers/warehouse_provider.dart';
@@ -95,154 +96,163 @@ class _InventoryTransactionFormScreenState
   Widget build(BuildContext context) {
     final productsAsync = ref.watch(productsListProvider);
     final warehousesAsync = ref.watch(warehousesListProvider);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('add_transaction'.tr()),
-        actions: [
-          TextButton.icon(
-            onPressed: _isSaving ? null : _save,
-            icon: _isSaving
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.save, color: Colors.white),
-            label: Text(
-              'save'.tr(),
-              style: const TextStyle(color: Colors.white),
+    // 👇 بنغلف الشاشة كلها بـ AppShell عشان تاخد الخلفية المتحركة
+    return AppShell(
+      currentRoute: '/inventory/transactions',
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('add_transaction'.tr()),
+          actions: [
+            TextButton.icon(
+              onPressed: _isSaving ? null : _save,
+              icon: _isSaving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Icon(Icons.save, color: isDark ? Colors.white : AppColors.primary),
+              label: Text(
+                'save'.tr(),
+                style: TextStyle(color: isDark ? Colors.white : AppColors.primary),
+              ),
             ),
-          ),
-        ],
-      ),
-      body: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  FormSection(
-                    title: 'transaction_info'.tr(),
-                    children: [
-                      LabeledField(
-                        label: 'transaction_type'.tr(),
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _transactionType,
-                          decoration: const InputDecoration(),
-                          items: [
-                            DropdownMenuItem(
-                              value: 'in',
-                              child: Text('in'.tr()),
+          ],
+        ),
+        body: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FormSection(
+                          title: 'transaction_info'.tr(),
+                          children: [
+                            LabeledField(
+                              label: 'transaction_type'.tr(),
+                              child: DropdownButtonFormField<String>(
+                                initialValue: _transactionType,
+                                decoration: const InputDecoration(),
+                                items: [
+                                  DropdownMenuItem(
+                                    value: 'in',
+                                    child: Text('in'.tr()),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'out',
+                                    child: Text('out'.tr()),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'adjustment',
+                                    child: Text('adjustment'.tr()),
+                                  ),
+                                ],
+                                onChanged: (v) =>
+                                    setState(() => _transactionType = v!),
+                              ),
                             ),
-                            DropdownMenuItem(
-                              value: 'out',
-                              child: Text('out'.tr()),
+                            LabeledField(
+                              label: 'product'.tr(),
+                              child: productsAsync.when(
+                                data: (products) => DropdownButtonFormField<String>(
+                                  initialValue: _productId,
+                                  decoration: const InputDecoration(),
+                                  items: [
+                                    DropdownMenuItem(
+                                      value: null,
+                                      child: Text('select_product'.tr()),
+                                    ),
+                                    ...products.map(
+                                      (p) => DropdownMenuItem(
+                                        value: p.id,
+                                        child: Text(p.name),
+                                      ),
+                                    ),
+                                  ],
+                                  onChanged: (v) => setState(() => _productId = v),
+                                  validator: (v) =>
+                                      v == null ? 'required'.tr() : null,
+                                ),
+                                loading: () => const LinearProgressIndicator(),
+                                error: (_, __) => Text('error_label'.tr()),
+                              ),
                             ),
-                            DropdownMenuItem(
-                              value: 'adjustment',
-                              child: Text('adjustment'.tr()),
+                            LabeledField(
+                              label: 'warehouse'.tr(),
+                              child: warehousesAsync.when(
+                                data: (warehouses) => DropdownButtonFormField<String>(
+                                  initialValue: _warehouseId,
+                                  decoration: const InputDecoration(),
+                                  items: [
+                                    DropdownMenuItem(
+                                      value: null,
+                                      child: Text('select_warehouse'.tr()),
+                                    ),
+                                    ...warehouses.map(
+                                      (w) => DropdownMenuItem(
+                                        value: w.id,
+                                        child: Text(w.name),
+                                      ),
+                                    ),
+                                  ],
+                                  onChanged: (v) => setState(() => _warehouseId = v),
+                                  validator: (v) =>
+                                      v == null ? 'required'.tr() : null,
+                                ),
+                                loading: () => const LinearProgressIndicator(),
+                                error: (_, __) => Text('error_label'.tr()),
+                              ),
+                            ),
+                            LabeledField(
+                              label: 'quantity'.tr(),
+                              child: TextFormField(
+                                controller: _qtyCtrl,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(hintText: '0'),
+                                validator: (v) => InventoryValidators.positiveNumber(
+                                  v,
+                                  message: 'invalid_quantity'.tr(),
+                                ),
+                              ),
+                            ),
+                            LabeledField(
+                              label: 'notes'.tr(),
+                              child: TextFormField(
+                                controller: _notesCtrl,
+                                maxLines: 3,
+                                decoration: InputDecoration(
+                                  hintText: 'notes_hint'.tr(),
+                                ),
+                              ),
                             ),
                           ],
-                          onChanged: (v) =>
-                              setState(() => _transactionType = v!),
                         ),
-                      ),
-                      LabeledField(
-                        label: 'product'.tr(),
-                        child: productsAsync.when(
-                          data: (products) => DropdownButtonFormField<String>(
-                            initialValue: _productId,
-                            decoration: const InputDecoration(),
-                            items: [
-                              DropdownMenuItem(
-                                value: null,
-                                child: Text('select_product'.tr()),
-                              ),
-                              ...products.map(
-                                (p) => DropdownMenuItem(
-                                  value: p.id,
-                                  // هنا بنستخدم p.name مش getLocalizedName
-                                  child: Text(p.name),
-                                ),
-                              ),
-                            ],
-                            onChanged: (v) => setState(() => _productId = v),
-                            validator: (v) =>
-                                v == null ? 'required'.tr() : null,
-                          ),
-                          loading: () => const LinearProgressIndicator(),
-                          error: (_, __) => Text('error_label'.tr()),
-                        ),
-                      ),
-                      LabeledField(
-                        label: 'warehouse'.tr(),
-                        child: warehousesAsync.when(
-                          data: (warehouses) => DropdownButtonFormField<String>(
-                            initialValue: _warehouseId,
-                            decoration: const InputDecoration(),
-                            items: [
-                              DropdownMenuItem(
-                                value: null,
-                                child: Text('select_warehouse'.tr()),
-                              ),
-                              ...warehouses.map(
-                                (w) => DropdownMenuItem(
-                                  value: w.id,
-                                  // هنا بنستخدم w.name مش getLocalizedName
-                                  child: Text(w.name),
-                                ),
-                              ),
-                            ],
-                            onChanged: (v) => setState(() => _warehouseId = v),
-                            validator: (v) =>
-                                v == null ? 'required'.tr() : null,
-                          ),
-                          loading: () => const LinearProgressIndicator(),
-                          error: (_, __) => Text('error_label'.tr()),
-                        ),
-                      ),
-                      LabeledField(
-                        label: 'quantity'.tr(),
-                        child: TextFormField(
-                          controller: _qtyCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(hintText: '0'),
-                          validator: (v) => InventoryValidators.positiveNumber(
-                            v,
-                            message: 'invalid_quantity'.tr(),
+                        const SizedBox(height: 24),
+                        ElevatedButton.icon(
+                          onPressed: _isSaving ? null : _save,
+                          icon: const Icon(Icons.save),
+                          label: Text('add_transaction'.tr()),
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
                           ),
                         ),
-                      ),
-                      LabeledField(
-                        label: 'notes'.tr(),
-                        child: TextFormField(
-                          controller: _notesCtrl,
-                          maxLines: 3,
-                          decoration: InputDecoration(
-                            hintText: 'notes_hint'.tr(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton.icon(
-                    onPressed: _isSaving ? null : _save,
-                    icon: const Icon(Icons.save),
-                    label: Text('add_transaction'.tr()),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),

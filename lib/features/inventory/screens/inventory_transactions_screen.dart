@@ -21,6 +21,7 @@ class InventoryTransactionsScreen extends ConsumerWidget {
     final warehousesAsync = ref.watch(warehousesListProvider);
     final productsAsync = ref.watch(productsListProvider);
     final filter = ref.watch(transactionFilterProvider);
+    final theme = Theme.of(context);
 
     return AppShell(
       currentRoute: '/inventory/transactions',
@@ -98,7 +99,7 @@ class InventoryTransactionsScreen extends ConsumerWidget {
                       };
                       final warehousesMap = {
                         for (final w in (warehousesAsync.valueOrNull ?? []))
-                          w.id: w.name, // هنا بنستخدم name
+                          w.id: w.name,
                       };
 
                       return ListView.builder(
@@ -109,7 +110,7 @@ class InventoryTransactionsScreen extends ConsumerWidget {
                           if (product == null) return const SizedBox.shrink();
 
                           return TransactionCard(
-                            productName: product.name, // هنا بنستخدم name
+                            productName: product.name,
                             productCode: product.productCode,
                             warehouseName: warehousesMap[tx.warehouseId] ?? '-',
                             transactionType: tx.transactionType,
@@ -158,6 +159,9 @@ class _TypeFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     final options = <MapEntry<String, String?>>[
       MapEntry('all'.tr(), null),
       MapEntry('in'.tr(), 'in'),
@@ -169,18 +173,26 @@ class _TypeFilter extends StatelessWidget {
         .firstWhere((e) => e.value == value, orElse: () => options.first)
         .key;
 
+    // 👇 لون افتراضي للفلتر (غامق في الدارك وأبيض في اللايت)
+    final bgColor = isDark ? theme.cardColor : AppColors.surfaceLight;
+    final textColor = isDark ? Colors.white70 : AppColors.textPrimaryLight;
+    final borderColor = isDark ? Colors.white12 : AppColors.borderLight;
+
     return PopupMenuButton<String?>(
       tooltip: 'transaction_type'.tr(),
       onSelected: onChanged,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
+          // 👇 التعديل هنا
           color: value != null
-              ? AppColors.primary.withValues(alpha: 0.1)
-              : AppColors.backgroundLight,
+              ? theme.colorScheme.primary.withValues(alpha: 0.15)
+              : bgColor,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: value != null ? AppColors.primary : AppColors.borderLight,
+            color: value != null
+                ? theme.colorScheme.primary
+                : borderColor,
           ),
         ),
         child: Row(
@@ -189,9 +201,7 @@ class _TypeFilter extends StatelessWidget {
             Text(
               '${'transaction_type'.tr()}:',
               style: TextStyle(
-                color: value != null
-                    ? AppColors.primary
-                    : AppColors.textPrimaryLight,
+                color: value != null ? theme.colorScheme.primary : textColor,
                 fontSize: 13,
               ),
             ),
@@ -199,15 +209,17 @@ class _TypeFilter extends StatelessWidget {
             Text(
               currentLabel,
               style: TextStyle(
-                color: value != null
-                    ? AppColors.primary
-                    : AppColors.textPrimaryLight,
+                color: value != null ? theme.colorScheme.primary : textColor,
                 fontSize: 13,
                 fontWeight: value != null ? FontWeight.bold : FontWeight.normal,
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.arrow_drop_down, size: 18),
+            Icon(
+              Icons.arrow_drop_down,
+              size: 18,
+              color: value != null ? theme.colorScheme.primary : textColor,
+            ),
           ],
         ),
       ),
@@ -218,7 +230,7 @@ class _TypeFilter extends StatelessWidget {
               child: Row(
                 children: [
                   if (e.value == value)
-                    const Icon(Icons.check, size: 18, color: AppColors.primary)
+                    Icon(Icons.check, size: 18, color: theme.colorScheme.primary)
                   else
                     const SizedBox(width: 18),
                   const SizedBox(width: 8),

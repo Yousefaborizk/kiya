@@ -15,8 +15,10 @@ class JobTitlesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final langCode = context.locale.languageCode; // اللغة الحالية
+    final langCode = context.locale.languageCode;
     final titlesAsync = ref.watch(jobTitlesListProvider);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return AppShell(
       currentRoute: '/job-titles',
@@ -63,8 +65,10 @@ class JobTitlesScreen extends ConsumerWidget {
                 return Card(
                   margin: const EdgeInsets.only(bottom: 12),
                   child: ListTile(
-                    leading: const Icon(Icons.work_outline,
-                        color: AppColors.primary),
+                    leading: Icon(
+                      Icons.work_outline,
+                      color: isDark ? Colors.white : AppColors.primary,
+                    ),
                     title: Text(
                       title.getLocalizedName(langCode),
                       style: const TextStyle(fontWeight: FontWeight.bold),

@@ -7,7 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../providers/employee_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../widgets/shared/app_bar_actions.dart';
-import '../../widgets/shared/app_shell.dart'; // 👈 مهم جداً
+import '../../widgets/shared/app_shell.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -15,6 +15,8 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final language = ref.watch(languageProvider);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return AppShell(
       currentRoute: '/dashboard',
@@ -23,7 +25,6 @@ class DashboardScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text('dashboard'.tr()),
           automaticallyImplyLeading: false,
-          // 👇 التعديل هنا
           leading: MediaQuery.of(context).size.width < 900
               ? IconButton(
                   icon: const Icon(Icons.menu),
@@ -37,15 +38,15 @@ class DashboardScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // ── Welcome Banner ──
               Card(
                 child: Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [
-                        AppColors.primary,
-                        AppColors.primaryLight,
-                      ],
+                    gradient: LinearGradient(
+                      colors: isDark 
+                          ? [AppColors.primary, AppColors.primary.withValues(alpha: 0.8)]
+                          : [AppColors.primary, AppColors.primaryLight],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -86,15 +87,16 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 16),
+
+              // ── Stats Grid ──
               Consumer(
                 builder: (context, ref, _) {
                   final employeesAsync = ref.watch(employeesListProvider);
                   return employeesAsync.when(
                     data: (employees) {
-                      final active =
-                          employees.where((e) => e.status == 'active').length;
-                      final onLeave =
-                          employees.where((e) => e.status == 'on_leave').length;
+                      final active = employees.where((e) => e.status == 'active').length;
+                      final onLeave = employees.where((e) => e.status == 'on_leave').length;
+                      
                       return LayoutBuilder(
                         builder: (context, constraints) {
                           final crossCount = constraints.maxWidth > 900 ? 4 : 2;
@@ -104,13 +106,14 @@ class DashboardScreen extends ConsumerWidget {
                             physics: const NeverScrollableScrollPhysics(),
                             crossAxisSpacing: 12,
                             mainAxisSpacing: 12,
-                            childAspectRatio: 1.6,
+                            childAspectRatio: 1.5,
                             children: [
                               _StatCard(
                                 title: 'total_employees'.tr(),
                                 value: employees.length.toString(),
                                 icon: Icons.people,
-                                color: AppColors.primary,
+                                // 👇 اللون هنا بقى بيتغير حسب الوضع عشان يبان
+                                color: isDark ? Colors.white : AppColors.primary,
                               ),
                               _StatCard(
                                 title: 'active_employees'.tr(),
@@ -144,15 +147,15 @@ class DashboardScreen extends ConsumerWidget {
                     error: (e, _) => Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
-                        child: Text(
-                          'error_loading_stats'.tr(args: [e.toString()]),
-                        ),
+                        child: Text('error_loading_stats'.tr(args: [e.toString()])),
                       ),
                     ),
                   );
                 },
               ),
               const SizedBox(height: 16),
+
+              // ── Quick Actions ──
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -161,8 +164,7 @@ class DashboardScreen extends ConsumerWidget {
                     children: [
                       Text(
                         'quick_actions'.tr(),
-                        style: const TextStyle(
-                          fontSize: 16,
+                        style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -200,6 +202,9 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
+// ═══════════════════════════════════════════════════════════
+// Stat Card
+// ═══════════════════════════════════════════════════════════
 class _StatCard extends StatelessWidget {
   final String title;
   final String value;
@@ -215,6 +220,8 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -225,7 +232,14 @@ class _StatCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(icon, color: color, size: 28),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(icon, color: color, size: 24),
+                ),
                 Text(
                   value,
                   style: TextStyle(
@@ -238,9 +252,8 @@ class _StatCard extends StatelessWidget {
             ),
             Text(
               title,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondaryLight,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -252,6 +265,9 @@ class _StatCard extends StatelessWidget {
   }
 }
 
+// ═══════════════════════════════════════════════════════════
+// Quick Action
+// ═══════════════════════════════════════════════════════════
 class _QuickAction extends StatelessWidget {
   final String label;
   final IconData icon;
@@ -265,24 +281,40 @@ class _QuickAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.05),
+          color: isDark 
+              ? Colors.white.withValues(alpha: 0.05) 
+              : AppColors.primary.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.borderLight),
+          border: Border.all(
+            color: isDark 
+                ? Colors.white.withValues(alpha: 0.1) 
+                : AppColors.borderLight,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18, color: AppColors.primary),
+            Icon(
+              icon, 
+              size: 18, 
+              color: isDark ? Colors.white : AppColors.primary,
+            ),
             const SizedBox(width: 8),
             Text(
               label,
-              style: const TextStyle(fontSize: 13),
+              style: TextStyle(
+                fontSize: 13,
+                color: isDark ? Colors.white70 : AppColors.primary,
+              ),
             ),
           ],
         ),

@@ -11,6 +11,7 @@ import '../../providers/language_provider.dart';
 import '../../providers/service_providers.dart';
 import '../../utils/validators.dart';
 import '../../widgets/employee_form_fields.dart';
+import '../../widgets/shared/app_shell.dart'; // 👈 ضفنا AppShell
 
 class EmployeeFormScreen extends ConsumerStatefulWidget {
   final String? employeeId;
@@ -38,7 +39,6 @@ class _EmployeeFormScreenState extends ConsumerState<EmployeeFormScreen> {
   DateTime? _birthDate;
   DateTime? _hireDate;
 
-  // قائمة الأقسام اللي هتتحمل من الداتابيز
   List<Map<String, dynamic>> _departments = [];
   bool _departmentsLoaded = false;
 
@@ -216,357 +216,363 @@ class _EmployeeFormScreenState extends ConsumerState<EmployeeFormScreen> {
   @override
   Widget build(BuildContext context) {
     ref.watch(languageProvider);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _isEdit ? 'edit_employee'.tr() : 'add_employee'.tr(),
-        ),
-        actions: [
-          TextButton.icon(
-            onPressed: _isSaving ? null : _save,
-            icon: _isSaving
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.save, color: Colors.white),
-            label: Text(
-              'save'.tr(),
-              style: const TextStyle(color: Colors.white),
-            ),
+    // 👇 بنغلف الشاشة كلها بـ AppShell عشان تاخد الخلفية المتحركة
+    return AppShell(
+      currentRoute: '/employees',
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            _isEdit ? 'edit_employee'.tr() : 'add_employee'.tr(),
           ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Form(
-              key: _formKey,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 900),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        FormSection(
-                          title: 'basic_info'.tr(),
-                          children: [
-                            LabeledField(
-                              label: 'full_name'.tr(),
-                              child: TextFormField(
-                                controller: _nameCtrl,
-                                decoration: InputDecoration(
-                                  hintText: 'enter_full_name'.tr(),
-                                ),
-                                validator: (v) => AppValidators.required(
-                                  v,
-                                  message: 'required'.tr(),
-                                ),
-                              ),
-                            ),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: LabeledField(
-                                    label: 'national_id'.tr(),
-                                    child: TextFormField(
-                                      controller: _nationalIdCtrl,
-                                      keyboardType: TextInputType.number,
-                                      decoration: InputDecoration(
-                                        hintText: 'national_id_hint'.tr(),
-                                      ),
-                                      validator: AppValidators.nationalId,
-                                    ),
+          actions: [
+            TextButton.icon(
+              onPressed: _isSaving ? null : _save,
+              icon: _isSaving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Icon(Icons.save, color: isDark ? Colors.white : AppColors.primary),
+              label: Text(
+                'save'.tr(),
+                style: TextStyle(color: isDark ? Colors.white : AppColors.primary),
+              ),
+            ),
+          ],
+        ),
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : Form(
+                key: _formKey,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 900),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          FormSection(
+                            title: 'basic_info'.tr(),
+                            children: [
+                              LabeledField(
+                                label: 'full_name'.tr(),
+                                child: TextFormField(
+                                  controller: _nameCtrl,
+                                  decoration: InputDecoration(
+                                    hintText: 'enter_full_name'.tr(),
+                                  ),
+                                  validator: (v) => AppValidators.required(
+                                    v,
+                                    message: 'required'.tr(),
                                   ),
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: LabeledField(
-                                    label: 'phone'.tr(),
-                                    child: TextFormField(
-                                      controller: _phoneCtrl,
-                                      keyboardType: TextInputType.phone,
-                                      decoration: InputDecoration(
-                                        hintText: 'phone_hint'.tr(),
-                                      ),
-                                      validator: AppValidators.phone,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            LabeledField(
-                              label: 'email'.tr(),
-                              child: TextFormField(
-                                controller: _emailCtrl,
-                                keyboardType: TextInputType.emailAddress,
-                                decoration: InputDecoration(
-                                  hintText: 'email_hint'.tr(),
-                                ),
-                                validator: (v) => (v == null || v.isEmpty)
-                                    ? null
-                                    : AppValidators.email(v),
                               ),
-                            ),
-                            LabeledField(
-                              label: 'address'.tr(),
-                              child: TextFormField(
-                                controller: _addressCtrl,
-                                maxLines: 2,
-                                decoration: InputDecoration(
-                                  hintText: 'address_hint'.tr(),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const Divider(height: 32),
-                        FormSection(
-                          title: 'personal_info'.tr(),
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: LabeledField(
-                                    label: 'birth_date'.tr(),
-                                    child: _DateField(
-                                      value: _birthDate,
-                                      onTap: () => _pickDate(
-                                        _birthDate,
-                                        (d) => setState(() => _birthDate = d),
-                                      ),
-                                      onClear: () =>
-                                          setState(() => _birthDate = null),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: LabeledField(
-                                    label: 'gender'.tr(),
-                                    child: DropdownButtonFormField<String>(
-                                      initialValue: _gender,
-                                      decoration: const InputDecoration(),
-                                      items: [
-                                        DropdownMenuItem(
-                                          value: 'male',
-                                          child: Text('male'.tr()),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: LabeledField(
+                                      label: 'national_id'.tr(),
+                                      child: TextFormField(
+                                        controller: _nationalIdCtrl,
+                                        keyboardType: TextInputType.number,
+                                        decoration: InputDecoration(
+                                          hintText: 'national_id_hint'.tr(),
                                         ),
-                                        DropdownMenuItem(
-                                          value: 'female',
-                                          child: Text('female'.tr()),
-                                        ),
-                                      ],
-                                      onChanged: (v) =>
-                                          setState(() => _gender = v),
+                                        validator: AppValidators.nationalId,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                            LabeledField(
-                              label: 'marital_status'.tr(),
-                              child: DropdownButtonFormField<String>(
-                                initialValue: _maritalStatus,
-                                decoration: const InputDecoration(),
-                                items: [
-                                  DropdownMenuItem(
-                                    value: 'single',
-                                    child: Text('single'.tr()),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'married',
-                                    child: Text('married'.tr()),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'divorced',
-                                    child: Text('divorced'.tr()),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'widowed',
-                                    child: Text('widowed'.tr()),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: LabeledField(
+                                      label: 'phone'.tr(),
+                                      child: TextFormField(
+                                        controller: _phoneCtrl,
+                                        keyboardType: TextInputType.phone,
+                                        decoration: InputDecoration(
+                                          hintText: 'phone_hint'.tr(),
+                                        ),
+                                        validator: AppValidators.phone,
+                                      ),
+                                    ),
                                   ),
                                 ],
-                                onChanged: (v) =>
-                                    setState(() => _maritalStatus = v),
                               ),
-                            ),
-                          ],
-                        ),
-                        const Divider(height: 32),
-                        FormSection(
-                          title: 'work_info'.tr(),
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: LabeledField(
-                                    label: 'hire_date'.tr(),
-                                    child: _DateField(
-                                      value: _hireDate,
-                                      onTap: () => _pickDate(
-                                        _hireDate ?? DateTime.now(),
-                                        (d) => setState(() => _hireDate = d),
+                              LabeledField(
+                                label: 'email'.tr(),
+                                child: TextFormField(
+                                  controller: _emailCtrl,
+                                  keyboardType: TextInputType.emailAddress,
+                                  decoration: InputDecoration(
+                                    hintText: 'email_hint'.tr(),
+                                  ),
+                                  validator: (v) => (v == null || v.isEmpty)
+                                      ? null
+                                      : AppValidators.email(v),
+                                ),
+                              ),
+                              LabeledField(
+                                label: 'address'.tr(),
+                                child: TextFormField(
+                                  controller: _addressCtrl,
+                                  maxLines: 2,
+                                  decoration: InputDecoration(
+                                    hintText: 'address_hint'.tr(),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 32),
+                          FormSection(
+                            title: 'personal_info'.tr(),
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: LabeledField(
+                                      label: 'birth_date'.tr(),
+                                      child: _DateField(
+                                        value: _birthDate,
+                                        onTap: () => _pickDate(
+                                          _birthDate,
+                                          (d) => setState(() => _birthDate = d),
+                                        ),
+                                        onClear: () =>
+                                            setState(() => _birthDate = null),
                                       ),
-                                      onClear: () =>
-                                          setState(() => _hireDate = null),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: LabeledField(
-                                    label: 'contract_type'.tr(),
-                                    child: DropdownButtonFormField<String>(
-                                      initialValue: _contractType,
-                                      decoration: const InputDecoration(),
-                                      items: [
-                                        DropdownMenuItem(
-                                          value: 'full_time',
-                                          child: Text('full_time'.tr()),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: 'part_time',
-                                          child: Text('part_time'.tr()),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: 'contract',
-                                          child: Text('contract'.tr()),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: 'intern',
-                                          child: Text('intern'.tr()),
-                                        ),
-                                      ],
-                                      onChanged: (v) =>
-                                          setState(() => _contractType = v),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: LabeledField(
-                                    label: 'department'.tr(),
-                                    child: _departmentsLoaded
-                                        ? DropdownButtonFormField<String>(
-                                            initialValue: _departmentId,
-                                            decoration: const InputDecoration(),
-                                            items: [
-                                              DropdownMenuItem(
-                                                value: null,
-                                                child:
-                                                    Text('no_department'.tr()),
-                                              ),
-                                              ..._departments.map(
-                                                (d) => DropdownMenuItem(
-                                                  value: d['id'] as String,
-                                                  child:
-                                                      Text(d['name'] as String),
-                                                ),
-                                              ),
-                                            ],
-                                            onChanged: (v) => setState(() {
-                                              _departmentId = v;
-                                              _jobTitleId = null;
-                                            }),
-                                          )
-                                        : const Padding(
-                                            padding: EdgeInsets.all(12),
-                                            child: LinearProgressIndicator(),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: LabeledField(
+                                      label: 'gender'.tr(),
+                                      child: DropdownButtonFormField<String>(
+                                        initialValue: _gender,
+                                        decoration: const InputDecoration(),
+                                        items: [
+                                          DropdownMenuItem(
+                                            value: 'male',
+                                            child: Text('male'.tr()),
                                           ),
+                                          DropdownMenuItem(
+                                            value: 'female',
+                                            child: Text('female'.tr()),
+                                          ),
+                                        ],
+                                        onChanged: (v) =>
+                                            setState(() => _gender = v),
+                                      ),
+                                    ),
                                   ),
+                                ],
+                              ),
+                              LabeledField(
+                                label: 'marital_status'.tr(),
+                                child: DropdownButtonFormField<String>(
+                                  initialValue: _maritalStatus,
+                                  decoration: const InputDecoration(),
+                                  items: [
+                                    DropdownMenuItem(
+                                      value: 'single',
+                                      child: Text('single'.tr()),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'married',
+                                      child: Text('married'.tr()),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'divorced',
+                                      child: Text('divorced'.tr()),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'widowed',
+                                      child: Text('widowed'.tr()),
+                                    ),
+                                  ],
+                                  onChanged: (v) =>
+                                      setState(() => _maritalStatus = v),
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Consumer(
-                                    builder: (context, ref, _) {
-                                      final titlesAsync = ref.watch(
-                                        jobTitlesByDepartmentProvider(
-                                          _departmentId,
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 32),
+                          FormSection(
+                            title: 'work_info'.tr(),
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: LabeledField(
+                                      label: 'hire_date'.tr(),
+                                      child: _DateField(
+                                        value: _hireDate,
+                                        onTap: () => _pickDate(
+                                          _hireDate ?? DateTime.now(),
+                                          (d) => setState(() => _hireDate = d),
                                         ),
-                                      );
-                                      return LabeledField(
-                                        label: 'job_title'.tr(),
-                                        child: titlesAsync.when(
-                                          data: (titles) =>
-                                              DropdownButtonFormField<String>(
-                                            initialValue: _jobTitleId,
-                                            decoration: const InputDecoration(),
-                                            items: [
-                                              DropdownMenuItem(
-                                                value: null,
-                                                child:
-                                                    Text('no_job_title'.tr()),
-                                              ),
-                                              ...titles.map(
-                                                (t) => DropdownMenuItem(
-                                                  value: t.id,
-                                                  child: Text(t.name),
+                                        onClear: () =>
+                                            setState(() => _hireDate = null),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: LabeledField(
+                                      label: 'contract_type'.tr(),
+                                      child: DropdownButtonFormField<String>(
+                                        initialValue: _contractType,
+                                        decoration: const InputDecoration(),
+                                        items: [
+                                          DropdownMenuItem(
+                                            value: 'full_time',
+                                            child: Text('full_time'.tr()),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: 'part_time',
+                                            child: Text('part_time'.tr()),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: 'contract',
+                                            child: Text('contract'.tr()),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: 'intern',
+                                            child: Text('intern'.tr()),
+                                          ),
+                                        ],
+                                        onChanged: (v) =>
+                                            setState(() => _contractType = v),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: LabeledField(
+                                      label: 'department'.tr(),
+                                      child: _departmentsLoaded
+                                          ? DropdownButtonFormField<String>(
+                                              initialValue: _departmentId,
+                                              decoration: const InputDecoration(),
+                                              items: [
+                                                DropdownMenuItem(
+                                                  value: null,
+                                                  child:
+                                                      Text('no_department'.tr()),
                                                 ),
+                                                ..._departments.map(
+                                                  (d) => DropdownMenuItem(
+                                                    value: d['id'] as String,
+                                                    child:
+                                                        Text(d['name'] as String),
+                                                  ),
+                                                ),
+                                              ],
+                                              onChanged: (v) => setState(() {
+                                                _departmentId = v;
+                                                _jobTitleId = null;
+                                              }),
+                                            )
+                                          : const Padding(
+                                              padding: EdgeInsets.all(12),
+                                              child: LinearProgressIndicator(),
+                                            ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Consumer(
+                                      builder: (context, ref, _) {
+                                        final titlesAsync = ref.watch(
+                                          jobTitlesByDepartmentProvider(
+                                            _departmentId,
+                                          ),
+                                        );
+                                        return LabeledField(
+                                          label: 'job_title'.tr(),
+                                          child: titlesAsync.when(
+                                            data: (titles) =>
+                                                DropdownButtonFormField<String>(
+                                              initialValue: _jobTitleId,
+                                              decoration: const InputDecoration(),
+                                              items: [
+                                                DropdownMenuItem(
+                                                  value: null,
+                                                  child:
+                                                      Text('no_job_title'.tr()),
+                                                ),
+                                                ...titles.map(
+                                                  (t) => DropdownMenuItem(
+                                                    value: t.id,
+                                                    child: Text(t.name),
+                                                  ),
+                                                ),
+                                              ],
+                                              onChanged: (v) => setState(
+                                                () => _jobTitleId = v,
                                               ),
-                                            ],
-                                            onChanged: (v) => setState(
-                                              () => _jobTitleId = v,
+                                            ),
+                                            loading: () => const Padding(
+                                              padding: EdgeInsets.all(12),
+                                              child: LinearProgressIndicator(),
+                                            ),
+                                            error: (_, __) => Text(
+                                              'error_loading_job_titles'.tr(),
                                             ),
                                           ),
-                                          loading: () => const Padding(
-                                            padding: EdgeInsets.all(12),
-                                            child: LinearProgressIndicator(),
-                                          ),
-                                          error: (_, __) => Text(
-                                            'error_loading_job_titles'.tr(),
-                                          ),
-                                        ),
-                                      );
-                                    },
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 32),
+                          FormSection(
+                            title: 'notes'.tr(),
+                            children: [
+                              LabeledField(
+                                label: 'additional_notes'.tr(),
+                                child: TextFormField(
+                                  controller: _notesCtrl,
+                                  maxLines: 4,
+                                  decoration: InputDecoration(
+                                    hintText: 'notes_hint'.tr(),
                                   ),
                                 ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const Divider(height: 32),
-                        FormSection(
-                          title: 'notes'.tr(),
-                          children: [
-                            LabeledField(
-                              label: 'additional_notes'.tr(),
-                              child: TextFormField(
-                                controller: _notesCtrl,
-                                maxLines: 4,
-                                decoration: InputDecoration(
-                                  hintText: 'notes_hint'.tr(),
-                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-                        ElevatedButton.icon(
-                          onPressed: _isSaving ? null : _save,
-                          icon: const Icon(Icons.save),
-                          label: Text(
-                              _isEdit ? 'update'.tr() : 'add_employee'.tr()),
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            ],
                           ),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
+                          const SizedBox(height: 24),
+                          ElevatedButton.icon(
+                            onPressed: _isSaving ? null : _save,
+                            icon: const Icon(Icons.save),
+                            label: Text(
+                                _isEdit ? 'update'.tr() : 'add_employee'.tr()),
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }

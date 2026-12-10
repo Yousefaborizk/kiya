@@ -11,7 +11,7 @@ import '../../widgets/employee_card.dart';
 import '../../widgets/employee_filter_bar.dart';
 import '../../widgets/empty_state_widget.dart';
 import '../../widgets/shared/app_bar_actions.dart';
-import '../../widgets/shared/app_shell.dart'; // 👈 عشان نستخدم openAppDrawer
+import '../../widgets/shared/app_shell.dart';
 
 class EmployeesListScreen extends ConsumerStatefulWidget {
   const EmployeesListScreen({super.key});
@@ -76,6 +76,7 @@ class _EmployeesListScreenState extends ConsumerState<EmployeesListScreen> {
 
     final employeesAsync = ref.watch(employeesListProvider);
     final jobTitlesAsync = ref.watch(jobTitlesListProvider);
+    final theme = Theme.of(context);
 
     return AppShell(
       currentRoute: '/employees',
@@ -85,10 +86,12 @@ class _EmployeesListScreenState extends ConsumerState<EmployeesListScreen> {
               ? TextField(
                   controller: _searchController,
                   autofocus: true,
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: theme.colorScheme.onSurface),
                   decoration: InputDecoration(
                     hintText: 'search_employee_hint'.tr(),
-                    hintStyle: const TextStyle(color: Colors.white70),
+                    hintStyle: TextStyle(
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
                     border: InputBorder.none,
                   ),
                   onChanged: (value) {
@@ -99,7 +102,6 @@ class _EmployeesListScreenState extends ConsumerState<EmployeesListScreen> {
                 )
               : Text('employees'.tr()),
           automaticallyImplyLeading: false,
-          // 👇 التعديل هنا: استخدمنا openAppDrawer()
           leading: MediaQuery.of(context).size.width < 900
               ? IconButton(
                   icon: const Icon(Icons.menu),

@@ -11,23 +11,28 @@ class EmployeeFilterBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final langCode = context.locale.languageCode; // اللغة الحالية
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    
+    final langCode = context.locale.languageCode;
     final filter = ref.watch(employeeFilterProvider);
     final jobTitlesAsync = ref.watch(jobTitlesListProvider);
 
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.surfaceLight,
+        // 👇 الخلفية والحدود بتتغير حسب الوضع
+        color: isDark ? theme.cardColor : AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderLight),
+        border: Border.all(
+          color: isDark ? Colors.white12 : AppColors.borderLight,
+        ),
       ),
       child: Wrap(
         spacing: 12,
         runSpacing: 12,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          // ── Status Filter ──────────────────────────────
           _FilterChip(
             label: 'status'.tr(),
             value: filter.status,
@@ -43,15 +48,12 @@ class EmployeeFilterBar extends ConsumerWidget {
                   : filter.copyWith(status: value);
             },
           ),
-
-          // ── Job Title Filter ───────────────────────────
           jobTitlesAsync.when(
             data: (titles) => _FilterChip(
               label: 'job_title'.tr(),
               value: filter.jobTitleId,
               options: [
                 MapEntry('all'.tr(), null),
-                // هنا بنستخدم الاسم المترجم
                 ...titles
                     .map((t) => MapEntry(t.getLocalizedName(langCode), t.id)),
               ],
@@ -67,8 +69,6 @@ class EmployeeFilterBar extends ConsumerWidget {
             ),
             error: (_, __) => const SizedBox.shrink(),
           ),
-
-          // ── Clear Filters ──────────────────────────────
           if (filter.status != null || filter.jobTitleId != null)
             TextButton.icon(
               onPressed: () {
@@ -99,7 +99,9 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // لو الـ value مش موجود في الخيارات (بسبب تغير اللغة)، بنستخدم أول خيار
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     final currentLabel = options
         .firstWhere(
           (e) => e.value == value,
@@ -113,12 +115,15 @@ class _FilterChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
+          // 👇 لون الشيب بيتغير حسب الوضع
           color: value != null
-              ? AppColors.primary.withValues(alpha: 0.1)
-              : AppColors.backgroundLight,
+              ? theme.colorScheme.primary.withValues(alpha: 0.1)
+              : (isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.backgroundLight),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: value != null ? AppColors.primary : AppColors.borderLight,
+            color: value != null 
+                ? theme.colorScheme.primary 
+                : (isDark ? Colors.white12 : AppColors.borderLight),
           ),
         ),
         child: Row(
@@ -128,8 +133,8 @@ class _FilterChip extends StatelessWidget {
               '$label: $currentLabel',
               style: TextStyle(
                 color: value != null
-                    ? AppColors.primary
-                    : AppColors.textPrimaryLight,
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.onSurface,
                 fontSize: 13,
                 fontWeight: value != null ? FontWeight.bold : FontWeight.normal,
               ),
@@ -146,7 +151,7 @@ class _FilterChip extends StatelessWidget {
               child: Row(
                 children: [
                   if (e.value == value)
-                    const Icon(Icons.check, size: 18, color: AppColors.primary)
+                    Icon(Icons.check, size: 18, color: theme.colorScheme.primary)
                   else
                     const SizedBox(width: 18),
                   const SizedBox(width: 8),

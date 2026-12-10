@@ -68,8 +68,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final onSurface = theme.colorScheme.onSurface;
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
+      // 👇 لون صريح عشان ميبقاش شفاف
+      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight, 
       body: SafeArea(
         child: Column(
           children: [
@@ -119,7 +122,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(20),
                                 child: Image.asset(
-                                  'assets/images/logo.webp', // 👈 تم التغيير هنا
+                                  'assets/images/logo.webp',
                                   fit: BoxFit.contain,
                                   errorBuilder: (context, error, stackTrace) {
                                     return const Icon(

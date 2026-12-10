@@ -185,7 +185,6 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen>
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
-    // التحقق من الاسم
     if (_nameCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('required'.tr())),
@@ -198,7 +197,6 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen>
     try {
       final service = ref.read(salesServiceProvider);
 
-      // تجهيز خريطة السوشيال ميديا (فقط القيم غير الفارغة)
       final socialMap = <String, String>{};
       for (final entry in _socialCtrls.entries) {
         final v = entry.value.text.trim();
@@ -252,7 +250,6 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen>
         'notes': _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
       };
 
-      // مزامنة phone/email القديمة مع أول عنصر primary
       if (_phones.isNotEmpty) {
         final primary = _phones.firstWhere(
           (p) => p.isPrimary,
@@ -315,15 +312,20 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEdit ? 'edit_customer'.tr() : 'add_customer'.tr()),
+        // 👇 التعديل هنا: الـ TabBar بياخد ألوانه من الـ Theme
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
+          labelColor: isDark ? Colors.white : AppColors.primary,
+          unselectedLabelColor: isDark ? Colors.white60 : AppColors.textSecondaryLight,
           indicatorColor: AppColors.secondary,
+          indicatorWeight: 3,
           tabs: [
             Tab(text: 'basic_info'.tr()),
             Tab(text: 'customer_contact_info'.tr()),
@@ -344,10 +346,10 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen>
                       color: Colors.white,
                     ),
                   )
-                : const Icon(Icons.save, color: Colors.white),
+                : Icon(Icons.save, color: isDark ? Colors.white : AppColors.primary),
             label: Text(
               'save'.tr(),
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: isDark ? Colors.white : AppColors.primary),
             ),
           ),
         ],
@@ -379,130 +381,135 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen>
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 900),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FormSection(
-                title: 'customer_basic_info'.tr(),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  LabeledField(
-                    label: 'customer_name'.tr(),
-                    child: TextFormField(
-                      controller: _nameCtrl,
-                      decoration: InputDecoration(
-                        hintText: 'enter_customer_name'.tr(),
+                  FormSection(
+                    title: 'customer_basic_info'.tr(),
+                    children: [
+                      LabeledField(
+                        label: 'customer_name'.tr(),
+                        child: TextFormField(
+                          controller: _nameCtrl,
+                          decoration: InputDecoration(
+                            hintText: 'enter_customer_name'.tr(),
+                          ),
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? 'required'.tr()
+                              : null,
+                        ),
                       ),
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'required'.tr()
-                          : null,
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'legal_name'.tr(),
-                    child: TextFormField(
-                      controller: _legalNameCtrl,
-                      decoration: InputDecoration(
-                        hintText: 'enter_legal_name'.tr(),
+                      LabeledField(
+                        label: 'legal_name'.tr(),
+                        child: TextFormField(
+                          controller: _legalNameCtrl,
+                          decoration: InputDecoration(
+                            hintText: 'enter_legal_name'.tr(),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'customer_type'.tr(),
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _customerType,
-                      decoration: const InputDecoration(),
-                      items: [
-                        DropdownMenuItem(
-                          value: 'individual',
-                          child: Text('type_individual'.tr()),
-                        ),
-                        DropdownMenuItem(
-                          value: 'company',
-                          child: Text('type_company'.tr()),
-                        ),
-                        DropdownMenuItem(
-                          value: 'distributor',
-                          child: Text('type_distributor'.tr()),
-                        ),
-                        DropdownMenuItem(
-                          value: 'agent',
-                          child: Text('type_agent'.tr()),
-                        ),
-                        DropdownMenuItem(
-                          value: 'government',
-                          child: Text('type_government'.tr()),
-                        ),
-                      ],
-                      onChanged: (v) =>
-                          setState(() => _customerType = v ?? 'individual'),
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'rating'.tr(),
-                    child: Row(
-                      children: List.generate(5, (i) {
-                        return IconButton(
-                          icon: Icon(
-                            i < _rating ? Icons.star : Icons.star_border,
-                            color: AppColors.secondary,
-                          ),
-                          onPressed: () => setState(
-                            () => _rating = (i + 1 == _rating) ? 0 : i + 1,
-                          ),
-                        );
-                      }),
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'tags'.tr(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (_tags.isNotEmpty)
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: _tags
-                                .map((t) => Chip(
-                                      label: Text(t),
-                                      onDeleted: () =>
-                                          setState(() => _tags.remove(t)),
-                                    ))
-                                .toList(),
-                          ),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _tagCtrl,
-                                decoration: InputDecoration(
-                                  hintText: 'add_tag'.tr(),
-                                ),
-                                onSubmitted: (_) => _addTag(),
-                              ),
+                      LabeledField(
+                        label: 'customer_type'.tr(),
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _customerType,
+                          decoration: const InputDecoration(),
+                          items: [
+                            DropdownMenuItem(
+                              value: 'individual',
+                              child: Text('type_individual'.tr()),
                             ),
-                            IconButton(
-                              icon: const Icon(Icons.add),
-                              onPressed: _addTag,
+                            DropdownMenuItem(
+                              value: 'company',
+                              child: Text('type_company'.tr()),
+                            ),
+                            DropdownMenuItem(
+                              value: 'distributor',
+                              child: Text('type_distributor'.tr()),
+                            ),
+                            DropdownMenuItem(
+                              value: 'agent',
+                              child: Text('type_agent'.tr()),
+                            ),
+                            DropdownMenuItem(
+                              value: 'government',
+                              child: Text('type_government'.tr()),
+                            ),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _customerType = v ?? 'individual'),
+                        ),
+                      ),
+                      LabeledField(
+                        label: 'rating'.tr(),
+                        child: Row(
+                          children: List.generate(5, (i) {
+                            return IconButton(
+                              icon: Icon(
+                                i < _rating ? Icons.star : Icons.star_border,
+                                color: AppColors.secondary,
+                              ),
+                              onPressed: () => setState(
+                                () => _rating = (i + 1 == _rating) ? 0 : i + 1,
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                      LabeledField(
+                        label: 'tags'.tr(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (_tags.isNotEmpty)
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: _tags
+                                    .map((t) => Chip(
+                                          label: Text(t),
+                                          onDeleted: () =>
+                                              setState(() => _tags.remove(t)),
+                                        ))
+                                    .toList(),
+                              ),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _tagCtrl,
+                                    decoration: InputDecoration(
+                                      hintText: 'add_tag'.tr(),
+                                    ),
+                                    onSubmitted: (_) => _addTag(),
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.add),
+                                  onPressed: _addTag,
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'notes'.tr(),
-                    child: TextFormField(
-                      controller: _notesCtrl,
-                      maxLines: 3,
-                      decoration: InputDecoration(
-                        hintText: 'notes_hint'.tr(),
                       ),
-                    ),
+                      LabeledField(
+                        label: 'notes'.tr(),
+                        child: TextFormField(
+                          controller: _notesCtrl,
+                          maxLines: 3,
+                          decoration: InputDecoration(
+                            hintText: 'notes_hint'.tr(),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -518,126 +525,131 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen>
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 900),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FormSection(
-                title: 'phones'.tr(),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ..._phones.asMap().entries.map((entry) {
-                    final i = entry.key;
-                    final p = entry.value;
-                    return _PhoneRow(
-                      phone: p,
-                      onChanged: (updated) => setState(() {
-                        if (updated.isPrimary) {
-                          for (var j = 0; j < _phones.length; j++) {
-                            if (j != i) {
-                              _phones[j] =
-                                  _phones[j].copyWith(isPrimary: false);
-                            }
-                          }
-                        }
-                        _phones[i] = updated;
-                      }),
-                      onDelete: () => setState(() => _phones.removeAt(i)),
-                    );
-                  }),
-                  OutlinedButton.icon(
-                    onPressed: () => setState(() => _phones.add(
-                          CustomerPhone(
-                            label: 'mobile',
-                            number: '',
-                            isPrimary: _phones.isEmpty,
-                          ),
-                        )),
-                    icon: const Icon(Icons.add),
-                    label: Text('add_phone'.tr()),
-                  ),
-                ],
-              ),
-              const Divider(height: 32),
-              FormSection(
-                title: 'emails'.tr(),
-                children: [
-                  ..._emails.asMap().entries.map((entry) {
-                    final i = entry.key;
-                    final e = entry.value;
-                    return _EmailRow(
-                      email: e,
-                      onChanged: (updated) => setState(() {
-                        if (updated.isPrimary) {
-                          for (var j = 0; j < _emails.length; j++) {
-                            if (j != i) {
-                              _emails[j] =
-                                  _emails[j].copyWith(isPrimary: false);
-                            }
-                          }
-                        }
-                        _emails[i] = updated;
-                      }),
-                      onDelete: () => setState(() => _emails.removeAt(i)),
-                    );
-                  }),
-                  OutlinedButton.icon(
-                    onPressed: () => setState(() => _emails.add(
-                          CustomerEmail(
-                            label: 'info',
-                            email: '',
-                            isPrimary: _emails.isEmpty,
-                          ),
-                        )),
-                    icon: const Icon(Icons.add),
-                    label: Text('add_email'.tr()),
-                  ),
-                ],
-              ),
-              const Divider(height: 32),
-              FormSection(
-                title: 'contact_person'.tr(),
-                children: [
-                  LabeledField(
-                    label: 'contact_person_name'.tr(),
-                    child: TextFormField(
-                      controller: _cpNameCtrl,
-                      decoration: const InputDecoration(),
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'contact_person_title'.tr(),
-                    child: TextFormField(
-                      controller: _cpTitleCtrl,
-                      decoration: const InputDecoration(),
-                    ),
-                  ),
-                  Row(
+                  FormSection(
+                    title: 'phones'.tr(),
                     children: [
-                      Expanded(
-                        child: LabeledField(
-                          label: 'phone'.tr(),
-                          child: TextFormField(
-                            controller: _cpPhoneCtrl,
-                            keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(),
-                          ),
+                      ..._phones.asMap().entries.map((entry) {
+                        final i = entry.key;
+                        final p = entry.value;
+                        return _PhoneRow(
+                          phone: p,
+                          onChanged: (updated) => setState(() {
+                            if (updated.isPrimary) {
+                              for (var j = 0; j < _phones.length; j++) {
+                                if (j != i) {
+                                  _phones[j] =
+                                      _phones[j].copyWith(isPrimary: false);
+                                }
+                              }
+                            }
+                            _phones[i] = updated;
+                          }),
+                          onDelete: () => setState(() => _phones.removeAt(i)),
+                        );
+                      }),
+                      OutlinedButton.icon(
+                        onPressed: () => setState(() => _phones.add(
+                              CustomerPhone(
+                                label: 'mobile',
+                                number: '',
+                                isPrimary: _phones.isEmpty,
+                              ),
+                            )),
+                        icon: const Icon(Icons.add),
+                        label: Text('add_phone'.tr()),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 32),
+                  FormSection(
+                    title: 'emails'.tr(),
+                    children: [
+                      ..._emails.asMap().entries.map((entry) {
+                        final i = entry.key;
+                        final e = entry.value;
+                        return _EmailRow(
+                          email: e,
+                          onChanged: (updated) => setState(() {
+                            if (updated.isPrimary) {
+                              for (var j = 0; j < _emails.length; j++) {
+                                if (j != i) {
+                                  _emails[j] =
+                                      _emails[j].copyWith(isPrimary: false);
+                                }
+                              }
+                            }
+                            _emails[i] = updated;
+                          }),
+                          onDelete: () => setState(() => _emails.removeAt(i)),
+                        );
+                      }),
+                      OutlinedButton.icon(
+                        onPressed: () => setState(() => _emails.add(
+                              CustomerEmail(
+                                label: 'info',
+                                email: '',
+                                isPrimary: _emails.isEmpty,
+                              ),
+                            )),
+                        icon: const Icon(Icons.add),
+                        label: Text('add_email'.tr()),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 32),
+                  FormSection(
+                    title: 'contact_person'.tr(),
+                    children: [
+                      LabeledField(
+                        label: 'contact_person_name'.tr(),
+                        child: TextFormField(
+                          controller: _cpNameCtrl,
+                          decoration: const InputDecoration(),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: LabeledField(
-                          label: 'email'.tr(),
-                          child: TextFormField(
-                            controller: _cpEmailCtrl,
-                            keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(),
-                          ),
+                      LabeledField(
+                        label: 'contact_person_title'.tr(),
+                        child: TextFormField(
+                          controller: _cpTitleCtrl,
+                          decoration: const InputDecoration(),
                         ),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: LabeledField(
+                              label: 'phone'.tr(),
+                              child: TextFormField(
+                                controller: _cpPhoneCtrl,
+                                keyboardType: TextInputType.phone,
+                                decoration: const InputDecoration(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: LabeledField(
+                              label: 'email'.tr(),
+                              child: TextFormField(
+                                controller: _cpEmailCtrl,
+                                keyboardType: TextInputType.emailAddress,
+                                decoration: const InputDecoration(),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -676,43 +688,48 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen>
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 900),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FormSection(
-                title: 'website'.tr(),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  LabeledField(
-                    label: 'website'.tr(),
-                    child: TextFormField(
-                      controller: _websiteCtrl,
-                      keyboardType: TextInputType.url,
-                      decoration: const InputDecoration(
-                        hintText: 'https://example.com',
-                        prefixIcon: Icon(Icons.language),
+                  FormSection(
+                    title: 'website'.tr(),
+                    children: [
+                      LabeledField(
+                        label: 'website'.tr(),
+                        child: TextFormField(
+                          controller: _websiteCtrl,
+                          keyboardType: TextInputType.url,
+                          decoration: const InputDecoration(
+                            hintText: 'https://example.com',
+                            prefixIcon: Icon(Icons.language),
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
+                  ),
+                  const Divider(height: 32),
+                  FormSection(
+                    title: 'customer_social_media'.tr(),
+                    children: labels.entries.map((entry) {
+                      return LabeledField(
+                        label: entry.value.tr(),
+                        child: TextFormField(
+                          controller: _socialCtrls[entry.key],
+                          keyboardType: TextInputType.url,
+                          decoration: InputDecoration(
+                            prefixIcon: Icon(icons[entry.key]),
+                            hintText: 'https://...',
+                          ),
+                        ),
+                      );
+                    }).toList(),
                   ),
                 ],
               ),
-              const Divider(height: 32),
-              FormSection(
-                title: 'customer_social_media'.tr(),
-                children: labels.entries.map((entry) {
-                  return LabeledField(
-                    label: entry.value.tr(),
-                    child: TextFormField(
-                      controller: _socialCtrls[entry.key],
-                      keyboardType: TextInputType.url,
-                      decoration: InputDecoration(
-                        prefixIcon: Icon(icons[entry.key]),
-                        hintText: 'https://...',
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -728,195 +745,205 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen>
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 900),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FormSection(
-                title: 'customer_shipping'.tr(),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
+                  FormSection(
+                    title: 'customer_shipping'.tr(),
                     children: [
-                      Expanded(
-                        child: LabeledField(
-                          label: 'country'.tr(),
-                          child: TextFormField(
-                            controller: _countryCtrl,
-                            decoration: const InputDecoration(),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: LabeledField(
+                              label: 'country'.tr(),
+                              child: TextFormField(
+                                controller: _countryCtrl,
+                                decoration: const InputDecoration(),
+                              ),
+                            ),
                           ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: LabeledField(
+                              label: 'city'.tr(),
+                              child: TextFormField(
+                                controller: _cityCtrl,
+                                decoration: const InputDecoration(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: LabeledField(
+                              label: 'postal_code'.tr(),
+                              child: TextFormField(
+                                controller: _postalCtrl,
+                                decoration: const InputDecoration(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      LabeledField(
+                        label: 'full_address'.tr(),
+                        child: TextFormField(
+                          controller: _fullAddressCtrl,
+                          maxLines: 2,
+                          decoration: const InputDecoration(),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: LabeledField(
-                          label: 'city'.tr(),
-                          child: TextFormField(
-                            controller: _cityCtrl,
-                            decoration: const InputDecoration(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: LabeledField(
-                          label: 'postal_code'.tr(),
-                          child: TextFormField(
-                            controller: _postalCtrl,
-                            decoration: const InputDecoration(),
-                          ),
+                      LabeledField(
+                        label: 'shipping_address'.tr(),
+                        child: TextFormField(
+                          controller: _shippingAddressCtrl,
+                          maxLines: 2,
+                          decoration: const InputDecoration(),
                         ),
                       ),
                     ],
                   ),
-                  LabeledField(
-                    label: 'full_address'.tr(),
-                    child: TextFormField(
-                      controller: _fullAddressCtrl,
-                      maxLines: 2,
-                      decoration: const InputDecoration(),
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'shipping_address'.tr(),
-                    child: TextFormField(
-                      controller: _shippingAddressCtrl,
-                      maxLines: 2,
-                      decoration: const InputDecoration(),
-                    ),
+                  const Divider(height: 32),
+                  FormSection(
+                    title: 'pricing'.tr(),
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: LabeledField(
+                              label: 'currency'.tr(),
+                              child: DropdownButtonFormField<String>(
+                                initialValue: _currency,
+                                decoration: const InputDecoration(),
+                                items: const [
+                                  DropdownMenuItem(
+                                      value: 'EGP', child: Text('EGP')),
+                                  DropdownMenuItem(
+                                      value: 'USD', child: Text('USD')),
+                                  DropdownMenuItem(
+                                      value: 'EUR', child: Text('EUR')),
+                                  DropdownMenuItem(
+                                      value: 'CNY', child: Text('CNY')),
+                                  DropdownMenuItem(
+                                      value: 'GBP', child: Text('GBP')),
+                                  DropdownMenuItem(
+                                      value: 'AED', child: Text('AED')),
+                                  DropdownMenuItem(
+                                      value: 'SAR', child: Text('SAR')),
+                                ],
+                                onChanged: (v) =>
+                                    setState(() => _currency = v ?? 'EGP'),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: LabeledField(
+                              label: 'credit_limit'.tr(),
+                              child: TextFormField(
+                                controller: _creditCtrl,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.allow(
+                                    RegExp(r'[0-9.]'),
+                                  ),
+                                ],
+                                decoration:
+                                    const InputDecoration(hintText: '0'),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: LabeledField(
+                              label: 'payment_terms'.tr(),
+                              child: DropdownButtonFormField<String>(
+                                initialValue: _paymentTerms,
+                                decoration: const InputDecoration(),
+                                items: [
+                                  const DropdownMenuItem(
+                                      value: null, child: Text('-')),
+                                  DropdownMenuItem(
+                                    value: 'cash',
+                                    child: Text('payment_cash'.tr()),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'net_30',
+                                    child: Text('payment_net_30'.tr()),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'net_60',
+                                    child: Text('payment_net_60'.tr()),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'net_90',
+                                    child: Text('payment_net_90'.tr()),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'lc',
+                                    child: Text('payment_lc'.tr()),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'tt',
+                                    child: Text('payment_tt'.tr()),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'advance',
+                                    child: Text('payment_advance'.tr()),
+                                  ),
+                                ],
+                                onChanged: (v) =>
+                                    setState(() => _paymentTerms = v),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: LabeledField(
+                              label: 'incoterms'.tr(),
+                              child: DropdownButtonFormField<String>(
+                                initialValue: _incoterms,
+                                decoration: const InputDecoration(),
+                                items: const [
+                                  DropdownMenuItem(
+                                      value: null, child: Text('-')),
+                                  DropdownMenuItem(
+                                      value: 'FOB', child: Text('FOB')),
+                                  DropdownMenuItem(
+                                      value: 'CIF', child: Text('CIF')),
+                                  DropdownMenuItem(
+                                      value: 'EXW', child: Text('EXW')),
+                                  DropdownMenuItem(
+                                      value: 'DDP', child: Text('DDP')),
+                                  DropdownMenuItem(
+                                      value: 'FCA', child: Text('FCA')),
+                                  DropdownMenuItem(
+                                      value: 'CFR', child: Text('CFR')),
+                                ],
+                                onChanged: (v) =>
+                                    setState(() => _incoterms = v),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      LabeledField(
+                        label: 'preferred_port'.tr(),
+                        child: TextFormField(
+                          controller: _portCtrl,
+                          decoration: const InputDecoration(),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const Divider(height: 32),
-              FormSection(
-                title: 'pricing'.tr(),
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: LabeledField(
-                          label: 'currency'.tr(),
-                          child: DropdownButtonFormField<String>(
-                            initialValue: _currency,
-                            decoration: const InputDecoration(),
-                            items: const [
-                              DropdownMenuItem(
-                                  value: 'EGP', child: Text('EGP')),
-                              DropdownMenuItem(
-                                  value: 'USD', child: Text('USD')),
-                              DropdownMenuItem(
-                                  value: 'EUR', child: Text('EUR')),
-                              DropdownMenuItem(
-                                  value: 'CNY', child: Text('CNY')),
-                              DropdownMenuItem(
-                                  value: 'GBP', child: Text('GBP')),
-                              DropdownMenuItem(
-                                  value: 'AED', child: Text('AED')),
-                              DropdownMenuItem(
-                                  value: 'SAR', child: Text('SAR')),
-                            ],
-                            onChanged: (v) =>
-                                setState(() => _currency = v ?? 'EGP'),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: LabeledField(
-                          label: 'credit_limit'.tr(),
-                          child: TextFormField(
-                            controller: _creditCtrl,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'[0-9.]'),
-                              ),
-                            ],
-                            decoration: const InputDecoration(hintText: '0'),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: LabeledField(
-                          label: 'payment_terms'.tr(),
-                          child: DropdownButtonFormField<String>(
-                            initialValue: _paymentTerms,
-                            decoration: const InputDecoration(),
-                            items: [
-                              const DropdownMenuItem(value: null, child: Text('-')),
-                              DropdownMenuItem(
-                                value: 'cash',
-                                child: Text('payment_cash'.tr()),
-                              ),
-                              DropdownMenuItem(
-                                value: 'net_30',
-                                child: Text('payment_net_30'.tr()),
-                              ),
-                              DropdownMenuItem(
-                                value: 'net_60',
-                                child: Text('payment_net_60'.tr()),
-                              ),
-                              DropdownMenuItem(
-                                value: 'net_90',
-                                child: Text('payment_net_90'.tr()),
-                              ),
-                              DropdownMenuItem(
-                                value: 'lc',
-                                child: Text('payment_lc'.tr()),
-                              ),
-                              DropdownMenuItem(
-                                value: 'tt',
-                                child: Text('payment_tt'.tr()),
-                              ),
-                              DropdownMenuItem(
-                                value: 'advance',
-                                child: Text('payment_advance'.tr()),
-                              ),
-                            ],
-                            onChanged: (v) => setState(() => _paymentTerms = v),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: LabeledField(
-                          label: 'incoterms'.tr(),
-                          child: DropdownButtonFormField<String>(
-                            initialValue: _incoterms,
-                            decoration: const InputDecoration(),
-                            items: const [
-                              DropdownMenuItem(value: null, child: Text('-')),
-                              DropdownMenuItem(
-                                  value: 'FOB', child: Text('FOB')),
-                              DropdownMenuItem(
-                                  value: 'CIF', child: Text('CIF')),
-                              DropdownMenuItem(
-                                  value: 'EXW', child: Text('EXW')),
-                              DropdownMenuItem(
-                                  value: 'DDP', child: Text('DDP')),
-                              DropdownMenuItem(
-                                  value: 'FCA', child: Text('FCA')),
-                              DropdownMenuItem(
-                                  value: 'CFR', child: Text('CFR')),
-                            ],
-                            onChanged: (v) => setState(() => _incoterms = v),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  LabeledField(
-                    label: 'preferred_port'.tr(),
-                    child: TextFormField(
-                      controller: _portCtrl,
-                      decoration: const InputDecoration(),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -932,36 +959,41 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen>
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 900),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FormSection(
-                title: 'customer_legal'.tr(),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  LabeledField(
-                    label: 'tax_number'.tr(),
-                    child: TextFormField(
-                      controller: _taxCtrl,
-                      decoration: const InputDecoration(),
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'commercial_register'.tr(),
-                    child: TextFormField(
-                      controller: _crCtrl,
-                      decoration: const InputDecoration(),
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'vat_number'.tr(),
-                    child: TextFormField(
-                      controller: _vatCtrl,
-                      decoration: const InputDecoration(),
-                    ),
+                  FormSection(
+                    title: 'customer_legal'.tr(),
+                    children: [
+                      LabeledField(
+                        label: 'tax_number'.tr(),
+                        child: TextFormField(
+                          controller: _taxCtrl,
+                          decoration: const InputDecoration(),
+                        ),
+                      ),
+                      LabeledField(
+                        label: 'commercial_register'.tr(),
+                        child: TextFormField(
+                          controller: _crCtrl,
+                          decoration: const InputDecoration(),
+                        ),
+                      ),
+                      LabeledField(
+                        label: 'vat_number'.tr(),
+                        child: TextFormField(
+                          controller: _vatCtrl,
+                          decoration: const InputDecoration(),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),

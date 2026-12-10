@@ -22,7 +22,8 @@ class EmployeeCard extends StatelessWidget {
     this.onDelete,
   });
 
-  Color _statusColor() {
+  Color _statusColor(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     switch (employee.status) {
       case 'active':
         return AppColors.success;
@@ -31,7 +32,7 @@ class EmployeeCard extends StatelessWidget {
       case 'terminated':
         return AppColors.error;
       default:
-        return AppColors.textSecondaryLight;
+        return isDark ? Colors.grey.shade400 : AppColors.textSecondaryLight;
     }
   }
 
@@ -50,6 +51,9 @@ class EmployeeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: InkWell(
@@ -59,15 +63,18 @@ class EmployeeCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
+              // 👇 الدائرة بتاعة الحرف
               CircleAvatar(
                 radius: 28,
-                backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                backgroundColor: isDark 
+                    ? Colors.white.withValues(alpha: 0.1) 
+                    : AppColors.primary.withValues(alpha: 0.1),
                 child: Text(
                   employee.fullName.isNotEmpty
                       ? employee.fullName[0].toUpperCase()
                       : '?',
-                  style: const TextStyle(
-                    color: AppColors.primary,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : AppColors.primary,
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
                   ),
@@ -97,13 +104,13 @@ class EmployeeCard extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: _statusColor().withValues(alpha: 0.1),
+                            color: _statusColor(context).withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             _statusText(),
                             style: TextStyle(
-                              color: _statusColor(),
+                              color: _statusColor(context),
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
                             ),
@@ -114,9 +121,9 @@ class EmployeeCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       employee.employeeCode,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondaryLight,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                       ),
                     ),
                     if (jobTitleName != null || departmentName != null) ...[
@@ -125,9 +132,9 @@ class EmployeeCard extends StatelessWidget {
                         [jobTitleName, departmentName]
                             .where((e) => e != null)
                             .join(' • '),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondaryLight,
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -138,8 +145,6 @@ class EmployeeCard extends StatelessWidget {
               ),
               if (onEdit != null || onDelete != null)
                 PopupMenuButton<String>(
-                  // ⚠️ ممنوع نحط icon هنا مع child
-                  // استخدمنا icon بس، وشيلنا child
                   icon: const Icon(Icons.more_vert),
                   onSelected: (value) {
                     if (value == 'edit') onEdit?.call();

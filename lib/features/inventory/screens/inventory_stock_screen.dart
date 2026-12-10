@@ -38,19 +38,23 @@ class _InventoryStockScreenState extends ConsumerState<InventoryStockScreen> {
     final warehousesAsync = ref.watch(warehousesListProvider);
     final productsAsync = ref.watch(productsListProvider);
     final filter = ref.watch(stockFilterProvider);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return AppShell(
-      currentRoute: '/inventory',
+      currentRoute: '/inventory/stock',
       child: Scaffold(
         appBar: AppBar(
           title: _showSearch
               ? TextField(
                   controller: _searchController,
                   autofocus: true,
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: theme.colorScheme.onSurface),
                   decoration: InputDecoration(
                     hintText: 'search_stock_hint'.tr(),
-                    hintStyle: const TextStyle(color: Colors.white70),
+                    hintStyle: TextStyle(
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
                     border: InputBorder.none,
                   ),
                   onChanged: (value) {
@@ -207,20 +211,29 @@ class _WarehouseFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    // 👇 لون افتراضي للفلتر (غامق في الدارك وأبيض في اللايت)
+    final bgColor = isDark ? theme.cardColor : AppColors.surfaceLight;
+    final textColor = isDark ? Colors.white70 : AppColors.textPrimaryLight;
+    final borderColor = isDark ? Colors.white12 : AppColors.borderLight;
+
     return PopupMenuButton<String?>(
       tooltip: 'warehouse'.tr(),
       onSelected: onChanged,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
+          // 👇 التعديل هنا: بياخد لون الكارت
           color: currentWarehouseId != null
-              ? AppColors.primary.withValues(alpha: 0.1)
-              : AppColors.backgroundLight,
+              ? theme.colorScheme.primary.withValues(alpha: 0.15)
+              : bgColor,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: currentWarehouseId != null
-                ? AppColors.primary
-                : AppColors.borderLight,
+                ? theme.colorScheme.primary
+                : borderColor,
           ),
         ),
         child: Row(
@@ -230,8 +243,8 @@ class _WarehouseFilter extends StatelessWidget {
               '${'warehouse'.tr()}:',
               style: TextStyle(
                 color: currentWarehouseId != null
-                    ? AppColors.primary
-                    : AppColors.textPrimaryLight,
+                    ? theme.colorScheme.primary
+                    : textColor,
                 fontSize: 13,
               ),
             ),
@@ -244,11 +257,11 @@ class _WarehouseFilter extends StatelessWidget {
                         (w) => w.id == currentWarehouseId,
                         orElse: () => warehouses.first,
                       )
-                      .name, // 👈 شلنا ?? 'all'.tr() من هنا
+                      .name,
               style: TextStyle(
                 color: currentWarehouseId != null
-                    ? AppColors.primary
-                    : AppColors.textPrimaryLight,
+                    ? theme.colorScheme.primary
+                    : textColor,
                 fontSize: 13,
                 fontWeight: currentWarehouseId != null
                     ? FontWeight.bold
@@ -256,7 +269,13 @@ class _WarehouseFilter extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.arrow_drop_down, size: 18),
+            Icon(
+              Icons.arrow_drop_down,
+              size: 18,
+              color: currentWarehouseId != null
+                  ? theme.colorScheme.primary
+                  : textColor,
+            ),
           ],
         ),
       ),
@@ -266,7 +285,7 @@ class _WarehouseFilter extends StatelessWidget {
           child: Row(
             children: [
               if (currentWarehouseId == null)
-                const Icon(Icons.check, size: 18, color: AppColors.primary)
+                Icon(Icons.check, size: 18, color: theme.colorScheme.primary)
               else
                 const SizedBox(width: 18),
               const SizedBox(width: 8),
@@ -280,7 +299,7 @@ class _WarehouseFilter extends StatelessWidget {
             child: Row(
               children: [
                 if (currentWarehouseId == w.id)
-                  const Icon(Icons.check, size: 18, color: AppColors.primary)
+                  Icon(Icons.check, size: 18, color: theme.colorScheme.primary)
                 else
                   const SizedBox(width: 18),
                 const SizedBox(width: 8),

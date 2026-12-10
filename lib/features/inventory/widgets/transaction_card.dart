@@ -24,7 +24,8 @@ class TransactionCard extends StatelessWidget {
     required this.createdAt,
   });
 
-  Color _typeColor() {
+  Color _typeColor(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     switch (transactionType) {
       case 'in':
         return AppColors.success;
@@ -33,7 +34,7 @@ class TransactionCard extends StatelessWidget {
       case 'adjustment':
         return AppColors.warning;
       default:
-        return AppColors.textSecondaryLight;
+        return Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6);
     }
   }
 
@@ -65,55 +66,72 @@ class TransactionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final secondaryTextColor = theme.colorScheme.onSurface.withValues(alpha: 0.6);
+    final typeColor = _typeColor(context);
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
+      // 👇 نستخدم لون الكارت من الـ Theme
+      color: theme.cardColor,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
+            // ── الأيقونة ──
             Container(
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: _typeColor().withValues(alpha: 0.1),
+                color: typeColor.withValues(alpha: isDark ? 0.2 : 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(_typeIcon(), color: _typeColor(), size: 22),
+              child: Icon(
+                _typeIcon(),
+                color: typeColor,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // ── اسم المنتج ──
                   Text(
                     productName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.onSurface,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
+                  // ── كود المنتج ──
                   if (productCode != null)
                     Text(
                       productCode!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondaryLight,
+                        color: secondaryTextColor,
                       ),
                     ),
                   const SizedBox(height: 2),
+                  // ── اسم المخزن ──
                   Text(
                     warehouseName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.textSecondaryLight,
+                      color: secondaryTextColor,
                     ),
                   ),
                 ],
               ),
             ),
+            // ── التفاصيل ──
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -125,26 +143,27 @@ class TransactionCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: _typeColor(),
+                        color: typeColor,
                       ),
                     ),
                     Text(
-                      UnitTranslator.translate(unit), // ← الترجمة هنا
-                      style: const TextStyle(
+                      UnitTranslator.translate(unit),
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondaryLight,
+                        color: secondaryTextColor,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 2),
+                // ── نوع الحركة (Badge) ──
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 6,
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: _typeColor().withValues(alpha: 0.1),
+                    color: typeColor.withValues(alpha: isDark ? 0.2 : 0.1),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -152,16 +171,17 @@ class TransactionCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: _typeColor(),
+                      color: typeColor,
                     ),
                   ),
                 ),
                 const SizedBox(height: 2),
+                // ── التاريخ ──
                 Text(
                   _formatDate(createdAt),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
-                    color: AppColors.textSecondaryLight,
+                    color: secondaryTextColor,
                   ),
                 ),
               ],

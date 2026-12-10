@@ -1,8 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_theme.dart'; // مسار الثيم
-import '../models/product_model.dart'; // مسار الموديل
+import '../../../../core/theme/app_theme.dart';
+import '../models/product_model.dart'; // 👈 المسار الصح
 
 class ProductCard extends StatelessWidget {
   final ProductModel product;
@@ -22,8 +22,8 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final langCode = context.locale.languageCode;
-    final displayName = product.getLocalizedName(langCode);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -34,74 +34,103 @@ class ProductCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              // ── Image / Avatar ──────────────────────────
               if (product.imageUrl != null && product.imageUrl!.isNotEmpty)
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(12),
                   child: Image.network(
                     product.imageUrl!,
-                    width: 60,
-                    height: 60,
+                    width: 64,
+                    height: 64,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _imagePlaceholder(),
+                    errorBuilder: (_, __, ___) => _iconPlaceholder(isDark),
                   ),
                 )
               else
-                _imagePlaceholder(),
+                _iconPlaceholder(isDark),
               const SizedBox(width: 16),
-
-              // ── Info ────────────────────────────────────
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      displayName,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            product.name,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (!product.isActive)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.error.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              'inactive'.tr(),
+                              style: const TextStyle(
+                                color: AppColors.error,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Text(
                       product.productCode ?? '-',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondaryLight,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                       ),
                     ),
                     if (categoryName != null) ...[
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
                         categoryName!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondaryLight,
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
-                    const SizedBox(height: 4),
-                    Text(
-                      '${product.sellingPrice.toStringAsFixed(2)} EGP',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Text(
+                          '${product.sellingPrice.toStringAsFixed(2)} EGP',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? Colors.white : AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '• ${product.unit}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-
-              // ── Actions ─────────────────────────────────
               if (onEdit != null || onDelete != null)
                 PopupMenuButton<String>(
                   icon: const Icon(Icons.more_vert),
-                  tooltip: 'actions'.tr(),
                   onSelected: (value) {
                     if (value == 'edit') onEdit?.call();
                     if (value == 'delete') onDelete?.call();
@@ -126,10 +155,8 @@ class ProductCard extends StatelessWidget {
                             const Icon(Icons.delete_outline,
                                 size: 20, color: AppColors.error),
                             const SizedBox(width: 8),
-                            Text(
-                              'delete_btn'.tr(),
-                              style: const TextStyle(color: AppColors.error),
-                            ),
+                            Text('delete_btn'.tr(),
+                                style: const TextStyle(color: AppColors.error)),
                           ],
                         ),
                       ),
@@ -142,15 +169,21 @@ class ProductCard extends StatelessWidget {
     );
   }
 
-  Widget _imagePlaceholder() {
+  Widget _iconPlaceholder(bool isDark) {
     return Container(
-      width: 60,
-      height: 60,
+      width: 64,
+      height: 64,
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.1)
+            : AppColors.primary.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: const Icon(Icons.inventory_2_outlined, color: AppColors.primary),
+      child: Icon(
+        Icons.inventory_2_outlined,
+        color: isDark ? Colors.white70 : AppColors.primary,
+        size: 28,
+      ),
     );
   }
 }

@@ -127,15 +127,15 @@ class _CustomerProfileBody extends StatelessWidget {
       (c.vatNumber != null && c.vatNumber!.isNotEmpty);
 }
 
-// ============================================
-// Header Card
-// ============================================
 class _HeaderCard extends StatelessWidget {
   final CustomerModel customer;
   const _HeaderCard({required this.customer});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -143,11 +143,13 @@ class _HeaderCard extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 40,
-              backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+              backgroundColor: isDark
+                  ? Colors.white.withValues(alpha: 0.1)
+                  : AppColors.primary.withValues(alpha: 0.1),
               child: Text(
                 customer.name.isNotEmpty ? customer.name[0].toUpperCase() : '?',
-                style: const TextStyle(
-                  color: AppColors.primary,
+                style: TextStyle(
+                  color: isDark ? Colors.white : AppColors.primary,
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
                 ),
@@ -170,9 +172,9 @@ class _HeaderCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       customer.legalName!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
-                        color: AppColors.textSecondaryLight,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                       ),
                     ),
                   ],
@@ -181,8 +183,8 @@ class _HeaderCard extends StatelessWidget {
                     children: [
                       Text(
                         customer.customerCode ?? '-',
-                        style: const TextStyle(
-                          color: AppColors.textSecondaryLight,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -230,15 +232,15 @@ class _HeaderCard extends StatelessWidget {
   }
 }
 
-// ============================================
-// Contact Card
-// ============================================
 class _ContactCard extends StatelessWidget {
   final CustomerModel customer;
   const _ContactCard({required this.customer});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     final hasPhones = customer.phones.isNotEmpty;
     final hasEmails = customer.emails.isNotEmpty;
     if (!hasPhones && !hasEmails) return const SizedBox.shrink();
@@ -260,8 +262,8 @@ class _ContactCard extends StatelessWidget {
             if (hasPhones) ...[
               Row(
                 children: [
-                  const Icon(Icons.phone_outlined,
-                      size: 18, color: AppColors.primary),
+                  Icon(Icons.phone_outlined,
+                      size: 18, color: isDark ? Colors.white70 : AppColors.primary),
                   const SizedBox(width: 8),
                   Text(
                     'phones'.tr(),
@@ -276,8 +278,8 @@ class _ContactCard extends StatelessWidget {
             if (hasEmails) ...[
               Row(
                 children: [
-                  const Icon(Icons.email_outlined,
-                      size: 18, color: AppColors.primary),
+                  Icon(Icons.email_outlined,
+                      size: 18, color: isDark ? Colors.white70 : AppColors.primary),
                   const SizedBox(width: 8),
                   Text(
                     'emails'.tr(),
@@ -343,9 +345,6 @@ class _EmailTile extends StatelessWidget {
   }
 }
 
-// ============================================
-// Contact Person Card
-// ============================================
 class _ContactPersonCard extends StatelessWidget {
   final CustomerModel customer;
   const _ContactPersonCard({required this.customer});
@@ -381,9 +380,6 @@ class _ContactPersonCard extends StatelessWidget {
   }
 }
 
-// ============================================
-// Social Card
-// ============================================
 class _SocialCard extends StatelessWidget {
   final CustomerModel customer;
   const _SocialCard({required this.customer});
@@ -402,6 +398,8 @@ class _SocialCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -420,8 +418,8 @@ class _SocialCard extends StatelessWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
-                leading: const Icon(Icons.language,
-                    size: 18, color: AppColors.primary),
+                leading: Icon(Icons.language,
+                    size: 18, color: isDark ? Colors.white70 : AppColors.primary),
                 title: Text(customer.website!),
                 subtitle: Text('website'.tr()),
                 trailing: IconButton(
@@ -439,7 +437,7 @@ class _SocialCard extends StatelessWidget {
                 leading: Icon(
                   _icons[key] ?? Icons.link,
                   size: 18,
-                  color: AppColors.primary,
+                  color: isDark ? Colors.white70 : AppColors.primary,
                 ),
                 title: Text(value),
                 subtitle: Text('social_$key'.tr()),
@@ -462,7 +460,6 @@ class _SocialCard extends StatelessWidget {
 
   String _socialUrl(String key, String value) {
     if (value.startsWith('http')) return value;
-    // لو رقم (whatsapp/telegram) ممكن نستخدم wa.me أو t.me
     if (key == 'whatsapp') {
       return 'https://wa.me/${value.replaceAll(RegExp(r'[^0-9]'), '')}';
     }
@@ -474,9 +471,6 @@ class _SocialCard extends StatelessWidget {
   }
 }
 
-// ============================================
-// Shipping Card
-// ============================================
 class _ShippingCard extends StatelessWidget {
   final CustomerModel customer;
   const _ShippingCard({required this.customer});
@@ -521,9 +515,6 @@ class _ShippingCard extends StatelessWidget {
   }
 }
 
-// ============================================
-// Legal Card
-// ============================================
 class _LegalCard extends StatelessWidget {
   final CustomerModel customer;
   const _LegalCard({required this.customer});
@@ -556,40 +547,41 @@ class _LegalCard extends StatelessWidget {
   }
 }
 
-// ============================================
-// Type Badge
-// ============================================
 class _TypeBadge extends StatelessWidget {
   final String type;
   const _TypeBadge({required this.type});
 
-  Color get _color {
-    switch (type) {
-      case 'company':
-        return AppColors.info;
-      case 'distributor':
-        return AppColors.secondary;
-      case 'agent':
-        return AppColors.warning;
-      case 'government':
-        return AppColors.primary;
-      default:
-        return AppColors.textSecondaryLight;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    Color getColor() {
+      switch (type) {
+        case 'company':
+          return AppColors.info;
+        case 'distributor':
+          return AppColors.secondary;
+        case 'agent':
+          return AppColors.warning;
+        case 'government':
+          return AppColors.primary;
+        default:
+          return isDark ? Colors.white70 : AppColors.textSecondaryLight;
+      }
+    }
+
+    final color = getColor();
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: _color.withValues(alpha: 0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
         'type_$type'.tr(),
         style: TextStyle(
-          color: _color,
+          color: color,
           fontSize: 11,
           fontWeight: FontWeight.bold,
         ),
@@ -598,9 +590,6 @@ class _TypeBadge extends StatelessWidget {
   }
 }
 
-// ============================================
-// Info Row
-// ============================================
 class _InfoRow extends StatelessWidget {
   final String label;
   final String? value;
@@ -609,6 +598,8 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (value == null || value!.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -618,8 +609,8 @@ class _InfoRow extends StatelessWidget {
             width: 140,
             child: Text(
               label,
-              style: const TextStyle(
-                color: AppColors.textSecondaryLight,
+              style: TextStyle(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                 fontSize: 13,
               ),
             ),
@@ -636,9 +627,6 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
-// ============================================
-// Launcher Helper
-// ============================================
 Future<void> _launch(String url) async {
   final uri = Uri.tryParse(url);
   if (uri == null) return;

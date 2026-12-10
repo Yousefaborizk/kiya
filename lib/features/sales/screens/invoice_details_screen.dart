@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../widgets/shared/app_shell.dart'; // 👈 عشان نستخدم openAppDrawer
+import '../../../widgets/shared/app_shell.dart';
 import '../models/payment_model.dart';
 import '../providers/sales_provider.dart';
-import '../services/invoice_pdf_service.dart'; 
+import '../services/invoice_pdf_service.dart';
 
 class InvoiceDetailsScreen extends ConsumerStatefulWidget {
   final String invoiceId;
@@ -48,9 +48,9 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
               children: [
                 Text(
                   'المتبقي: ${remaining.toStringAsFixed(2)} EGP',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -172,6 +172,7 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final invoiceAsync = ref.watch(invoiceByIdProvider(widget.invoiceId));
+    final theme = Theme.of(context);
 
     return AppShell(
       currentRoute: '/sales',
@@ -179,7 +180,6 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
         appBar: AppBar(
           title: Text('invoice_details'.tr()),
           automaticallyImplyLeading: false,
-          // 👇 التعديل هنا: استخدمنا openAppDrawer()
           leading: MediaQuery.of(context).size.width < 900
               ? IconButton(
                   icon: const Icon(Icons.menu),
@@ -214,7 +214,6 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Header
                       Card(
                         child: Padding(
                           padding: const EdgeInsets.all(16),
@@ -234,8 +233,8 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                                   const SizedBox(height: 4),
                                   Text(
                                     invoice.customerName ?? '-',
-                                    style: const TextStyle(
-                                      color: AppColors.textSecondaryLight,
+                                    style: TextStyle(
+                                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                                     ),
                                   ),
                                 ],
@@ -247,7 +246,6 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Items
                       Card(
                         child: Padding(
                           padding: const EdgeInsets.all(16),
@@ -284,7 +282,6 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Totals
                       Card(
                         child: Padding(
                           padding: const EdgeInsets.all(16),
@@ -320,7 +317,6 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Payments
                       Card(
                         child: Padding(
                           padding: const EdgeInsets.all(16),
@@ -353,7 +349,6 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // زر طباعة إضافي في الأسفل للسهولة
                       ElevatedButton.icon(
                         onPressed: _printInvoice,
                         icon: const Icon(Icons.print),
@@ -413,7 +408,7 @@ class _StatusBadge extends StatelessWidget {
   final String status;
   const _StatusBadge({required this.status});
 
-  Color get _color {
+  Color _getColor(BuildContext context) {
     switch (status) {
       case 'paid':
         return AppColors.success;
@@ -428,16 +423,17 @@ class _StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = _getColor(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: _color.withValues(alpha: 0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         status.tr(),
         style: TextStyle(
-          color: _color,
+          color: color,
           fontSize: 12,
           fontWeight: FontWeight.bold,
         ),
@@ -459,6 +455,8 @@ class _TotalRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -472,7 +470,7 @@ class _TotalRow extends StatelessWidget {
               style: TextStyle(
                   fontSize: isBold ? 16 : 14,
                   fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
-                  color: isBold ? AppColors.primary : null)),
+                  color: isBold ? theme.colorScheme.primary : null)),
         ],
       ),
     );

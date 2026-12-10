@@ -12,6 +12,12 @@ class AppBarActions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     final language = ref.watch(languageProvider);
+    
+    // 👇 بنشوف الوضع الحالي (فاتح ولا غامق)
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    
+    // 👇 بنحدد اللون (أسود في اللايت، أبيض في الدارك)
+    final iconColor = isDark ? Colors.white : Colors.black87;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -20,9 +26,7 @@ class AppBarActions extends ConsumerWidget {
         PopupMenuButton<String>(
           tooltip: 'language'.tr(),
           onSelected: (code) async {
-            // 1. نغير الـ Provider عشان نجبر التطبيق يعيد البناء
             await ref.read(languageProvider.notifier).changeLanguage(code);
-            // 2. نزامن EasyLocalization
             if (context.mounted) {
               await context.setLocale(Locale(code));
             }
@@ -37,12 +41,16 @@ class AppBarActions extends ConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.language, color: Colors.white, size: 20),
+                Icon(
+                  Icons.language,
+                  color: iconColor, // 👈 اللون بيتغير حسب الوضع
+                  size: 20,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   language.languageCode.toUpperCase(),
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: iconColor, // 👈 اللون بيتغير حسب الوضع
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),
@@ -60,6 +68,7 @@ class AppBarActions extends ConsumerWidget {
             themeMode == ThemeMode.dark
                 ? Icons.light_mode_outlined
                 : Icons.dark_mode_outlined,
+            color: iconColor, // 👈 اللون بيتغير حسب الوضع
           ),
           onPressed: () {
             ref.read(themeModeProvider.notifier).toggleTheme();
