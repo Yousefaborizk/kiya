@@ -1,145 +1,19 @@
-import 'dart:math';
+// ═══════════════════════════════════════════════════════════
+// lib/widgets/shared/app_shell.dart
+// ═══════════════════════════════════════════════════════════
+import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'dynamic_background.dart';
 
-final GlobalKey<ScaffoldState> appScaffoldKey = GlobalKey<ScaffoldState>();
-
-// ==========================================
-// 👇 كلاس رسم الخطوط (أخف وأسرع)
-// ==========================================
-class DynamicLinesPainter extends CustomPainter {
-  final double animationValue;
-  final Color gridColor;
-  final Color glowColor;
-  final bool isDark;
-  final Color backgroundColor;
-
-  DynamicLinesPainter({
-    required this.animationValue,
-    required this.gridColor,
-    required this.glowColor,
-    required this.isDark,
-    required this.backgroundColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // 1. رسم لون الخلفية
-    final bgPaint = Paint()..color = backgroundColor;
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), bgPaint);
-
-    final double spacing = 120.0; // مسافات أوسع = خطوط أقل = أداء أحسن
-    final double offset = (animationValue * spacing) % spacing;
-
-    // 2. رسم الخطوط
-    final linePaint = Paint()
-      ..color = gridColor 
-      ..strokeWidth = isDark ? 1.0 : 1.2;
-
-    // 3. التوهج
-    final glowPaint = Paint()
-      ..color = glowColor.withValues(alpha: isDark ? 0.6 : 0.15) 
-      ..strokeWidth = isDark ? 3.0 : 2.0 
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, isDark ? 6.0 : 4.0);
-
-    // --- خطوط طولية ---
-    for (double x = -spacing; x < size.width + spacing; x += spacing) {
-      final currentX = x + offset;
-      canvas.drawLine(Offset(currentX, 0), Offset(currentX, size.height), linePaint);
-      
-      final glowProgress = (animationValue * 2) % 1.0; 
-      final glowY = size.height * glowProgress;
-      canvas.drawLine(Offset(currentX, glowY - 100), Offset(currentX, glowY), glowPaint);
-    }
-
-    // --- خطوط عرضية ---
-    for (double y = -spacing; y < size.height + spacing; y += spacing) {
-      final currentY = y + offset;
-      canvas.drawLine(Offset(0, currentY), Offset(size.width, currentY), linePaint);
-      
-      final glowProgress = (animationValue * 2) % 1.0;
-      final glowX = size.width * glowProgress;
-      canvas.drawLine(Offset(glowX - 100, currentY), Offset(glowX, currentY), glowPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant DynamicLinesPainter oldDelegate) {
-    // 👇 بنعيد الرسم بس لو القيمة اتغيرت
-    return oldDelegate.animationValue != animationValue;
-  }
-}
-
-// ==========================================
-// 👇 Widget الخلفية الديناميكية
-// ==========================================
-class DynamicBackground extends StatefulWidget {
-  final Widget child;
-  const DynamicBackground({super.key, required this.child});
-
-  @override
-  State<DynamicBackground> createState() => _DynamicBackgroundState();
-}
-
-class _DynamicBackgroundState extends State<DynamicBackground>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 30), // حركة بطيئة جداً
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    
-    final gridColor = isDark 
-        ? Colors.white.withValues(alpha: 0.05) 
-        : AppColors.primary.withValues(alpha: 0.1); 
-
-    final glowColor = isDark 
-        ? AppColors.secondary 
-        : const Color(0xFF1D4ED8);
-
-    final backgroundColor = isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
-
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return CustomPaint(
-          painter: DynamicLinesPainter(
-            animationValue: _controller.value,
-            gridColor: gridColor,
-            glowColor: glowColor,
-            isDark: isDark,
-            backgroundColor: backgroundColor,
-          ),
-          child: widget.child,
-        );
-      },
-    );
-  }
-}
-
-// ==========================================
-// 👇 AppShell الرئيسي
-// ==========================================
-class AppShell extends StatelessWidget {
+// ═══════════════════════════════════════════════════════════
+// AppShell
+// ═══════════════════════════════════════════════════════════
+class AppShell extends StatefulWidget {
   final Widget child;
   final String currentRoute;
 
@@ -149,43 +23,63 @@ class AppShell extends StatelessWidget {
     required this.currentRoute,
   });
 
+  static AppShellState? of(BuildContext context) {
+    return context.findAncestorStateOfType<AppShellState>();
+  }
+
+  @override
+  State<AppShell> createState() => AppShellState();
+}
+
+class AppShellState extends State<AppShell> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  void openDrawer() {
+    _scaffoldKey.currentState?.openDrawer();
+  }
+
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 900;
 
-    if (isMobile) {
-      return Scaffold(
-        key: appScaffoldKey,
-        backgroundColor: Colors.transparent, // شفاف عشان الخلفية تبان
-        drawer: Drawer(
-          child: AppSidebar(currentRoute: currentRoute, isMobile: true),
-        ),
-        body: DynamicBackground(child: child),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: Colors.transparent, // شفاف عشان الخلفية تبان
-      body: DynamicBackground(
-        child: Row(
-          children: [
-            AppSidebar(currentRoute: currentRoute, isMobile: false),
-            Expanded(
-              child: child,
-            ),
-          ],
-        ),
+    return DynamicBackground(
+      child: Scaffold(
+        key: _scaffoldKey,
+        backgroundColor: Colors.transparent,
+        drawer: isMobile
+            ? Drawer(
+                backgroundColor: Colors.transparent,
+                child: AppSidebar(
+                  currentRoute: widget.currentRoute,
+                  isMobile: true,
+                ),
+              )
+            : null,
+        body: isMobile
+            ? widget.child
+            : Row(
+                children: [
+                  AppSidebar(
+                    currentRoute: widget.currentRoute,
+                    isMobile: false,
+                  ),
+                  Expanded(child: widget.child),
+                ],
+              ),
       ),
     );
   }
 }
 
-void openAppDrawer() {
-  appScaffoldKey.currentState?.openDrawer();
+// ═══════════════════════════════════════════════════════════
+// Helper — استخدمه من أي شاشة
+// ═══════════════════════════════════════════════════════════
+void openAppDrawer(BuildContext context) {
+  AppShell.of(context)?.openDrawer();
 }
 
 // ═══════════════════════════════════════════════════════════
-// AppSidebar (نفس الكود القديم)
+// AppSidebar — زجاجي في الدارك، كحلي صريح في اللايت
 // ═══════════════════════════════════════════════════════════
 class AppSidebar extends StatelessWidget {
   final String currentRoute;
@@ -199,15 +93,22 @@ class AppSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final sidebarColor = isDark
+        ? Colors.black.withValues(alpha: 0.15)
+        : AppColors.primary;
+
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.15);
+
+    final content = Container(
       width: 280,
-      decoration: const BoxDecoration(
-        color: AppColors.primary, 
+      decoration: BoxDecoration(
+        color: sidebarColor,
         border: Border(
-          right: BorderSide(
-            color: Colors.white12,
-            width: 1,
-          ),
+          right: BorderSide(color: borderColor, width: 1),
         ),
       ),
       child: Column(
@@ -218,7 +119,7 @@ class AppSidebar extends StatelessWidget {
               children: [
                 Image.asset(
                   'assets/images/logo.webp',
-                  width: 44,  
+                  width: 44,
                   height: 44,
                   fit: BoxFit.contain,
                   errorBuilder: (context, error, stackTrace) => const Icon(
@@ -246,7 +147,7 @@ class AppSidebar extends StatelessWidget {
               ],
             ),
           ),
-          Divider(color: Colors.white.withValues(alpha: 0.08), height: 1),
+          Divider(color: borderColor, height: 1),
 
           Expanded(
             child: ListView(
@@ -265,8 +166,11 @@ class AppSidebar extends StatelessWidget {
                   currentRoute: currentRoute,
                   isMobile: isMobile,
                   subItems: const [
-                    _SubItem(titleKey: 'nav_employees_list', route: '/employees'),
-                    _SubItem(titleKey: 'nav_job_titles', route: '/job-titles'),
+                    _SubItem(
+                        titleKey: 'nav_employees_list',
+                        route: '/employees'),
+                    _SubItem(
+                        titleKey: 'nav_job_titles', route: '/job-titles'),
                   ],
                 ),
                 _NavItem(
@@ -282,9 +186,13 @@ class AppSidebar extends StatelessWidget {
                   currentRoute: currentRoute,
                   isMobile: isMobile,
                   subItems: const [
-                    _SubItem(titleKey: 'nav_warehouses', route: '/inventory'),
-                    _SubItem(titleKey: 'nav_stock', route: '/inventory/stock'),
-                    _SubItem(titleKey: 'nav_transactions', route: '/inventory/transactions'),
+                    _SubItem(
+                        titleKey: 'nav_warehouses', route: '/inventory'),
+                    _SubItem(
+                        titleKey: 'nav_stock', route: '/inventory/stock'),
+                    _SubItem(
+                        titleKey: 'nav_transactions',
+                        route: '/inventory/transactions'),
                   ],
                 ),
                 _ExpandableNavItem(
@@ -294,7 +202,9 @@ class AppSidebar extends StatelessWidget {
                   isMobile: isMobile,
                   subItems: const [
                     _SubItem(titleKey: 'nav_invoices', route: '/sales'),
-                    _SubItem(titleKey: 'nav_customers', route: '/sales/customers'),
+                    _SubItem(
+                        titleKey: 'nav_customers',
+                        route: '/sales/customers'),
                   ],
                 ),
                 _NavItem(
@@ -349,7 +259,7 @@ class AppSidebar extends StatelessWidget {
               ],
             ),
           ),
-          Divider(color: Colors.white.withValues(alpha: 0.08), height: 1),
+          Divider(color: borderColor, height: 1),
 
           InkWell(
             onTap: () async {
@@ -365,7 +275,8 @@ class AppSidebar extends StatelessWidget {
                     ),
                     TextButton(
                       onPressed: () => Navigator.pop(context, true),
-                      child: Text('logout'.tr(), style: const TextStyle(color: Colors.red)),
+                      child: Text('logout'.tr(),
+                          style: const TextStyle(color: Colors.red)),
                     ),
                   ],
                 ),
@@ -376,10 +287,12 @@ class AppSidebar extends StatelessWidget {
               }
             },
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
               child: Row(
                 children: [
-                  const Icon(Icons.logout_rounded, color: Colors.white70, size: 20),
+                  const Icon(Icons.logout_rounded,
+                      color: Colors.white70, size: 20),
                   const SizedBox(width: 16),
                   Text(
                     'logout'.tr(),
@@ -396,6 +309,17 @@ class AppSidebar extends StatelessWidget {
         ],
       ),
     );
+
+    if (isDark) {
+      return ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+          child: content,
+        ),
+      );
+    }
+
+    return content;
   }
 }
 
@@ -433,7 +357,9 @@ class _NavItem extends StatelessWidget {
             duration: const Duration(milliseconds: 200),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: isActive ? Colors.white.withValues(alpha: 0.08) : Colors.transparent,
+              color: isActive
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
@@ -450,7 +376,8 @@ class _NavItem extends StatelessWidget {
                     style: TextStyle(
                       color: isActive ? Colors.white : Colors.white70,
                       fontSize: 14,
-                      fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                      fontWeight:
+                          isActive ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
                 ),
@@ -526,12 +453,15 @@ class _ExpandableNavItemState extends State<_ExpandableNavItem> {
               borderRadius: BorderRadius.circular(8),
               hoverColor: Colors.white.withValues(alpha: 0.04),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Row(
                   children: [
                     Icon(
                       widget.icon,
-                      color: isAnyChildActive ? AppColors.secondary : Colors.white54,
+                      color: isAnyChildActive
+                          ? AppColors.secondary
+                          : Colors.white54,
                       size: 20,
                     ),
                     const SizedBox(width: 16),
@@ -539,9 +469,13 @@ class _ExpandableNavItemState extends State<_ExpandableNavItem> {
                       child: Text(
                         widget.titleKey.tr(),
                         style: TextStyle(
-                          color: isAnyChildActive ? Colors.white : Colors.white70,
+                          color: isAnyChildActive
+                              ? Colors.white
+                              : Colors.white70,
                           fontSize: 14,
-                          fontWeight: isAnyChildActive ? FontWeight.w600 : FontWeight.w500,
+                          fontWeight: isAnyChildActive
+                              ? FontWeight.w600
+                              : FontWeight.w500,
                         ),
                       ),
                     ),
@@ -578,13 +512,18 @@ class _ExpandableNavItemState extends State<_ExpandableNavItem> {
                     hoverColor: Colors.white.withValues(alpha: 0.04),
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
                       child: Text(
                         sub.titleKey.tr(),
                         style: TextStyle(
-                          color: isSubActive ? AppColors.secondary : Colors.white54,
+                          color: isSubActive
+                              ? AppColors.secondary
+                              : Colors.white54,
                           fontSize: 13,
-                          fontWeight: isSubActive ? FontWeight.w600 : FontWeight.normal,
+                          fontWeight: isSubActive
+                              ? FontWeight.w600
+                              : FontWeight.normal,
                         ),
                       ),
                     ),
@@ -593,7 +532,9 @@ class _ExpandableNavItemState extends State<_ExpandableNavItem> {
               }).toList(),
             ),
           ),
-          crossFadeState: _isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+          crossFadeState: _isExpanded
+              ? CrossFadeState.showSecond
+              : CrossFadeState.showFirst,
           duration: const Duration(milliseconds: 250),
         ),
       ],

@@ -1,3 +1,6 @@
+// ═══════════════════════════════════════════════════════════
+// lib/app.dart
+// ═══════════════════════════════════════════════════════════
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,8 +19,6 @@ class SiExporterApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final router = ref.watch(routerProvider);
 
-    // ⚠️ السطر ده هو السر: بنستخدم context.locale عشان نغير الـ Key
-    // لما اللغة تتغير، الـ Key يتغير، و MaterialApp يعيد بناء الشجرة كلها
     return MaterialApp.router(
       key: ValueKey(context.locale.languageCode),
       title: AppConstants.appName,
@@ -29,6 +30,14 @@ class SiExporterApp extends ConsumerWidget {
       supportedLocales: AppLocalization.supportedLocales,
       localizationsDelegates: context.localizationDelegates,
       routerConfig: router,
+      // ⚠️ الخلفية المتحركة موجودة جوه AppShell
+      // (عشان Login/Splash ميبقوش عليهم نفس الخلفية)
+      //
+      // لو عايزها في كل التطبيق:
+      // 1. شيل التعليق عن الـ builder ده
+      // 2. امسح DynamicBackground من AppShell
+      //
+      // builder: (context, child) => DynamicBackground(child: child!),
     );
   }
 }

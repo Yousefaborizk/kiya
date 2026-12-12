@@ -27,7 +27,7 @@ class JournalEntriesListScreen extends ConsumerWidget {
           leading: MediaQuery.of(context).size.width < 900
               ? IconButton(
                   icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(),
+                  onPressed: () => openAppDrawer(context),   
                 )
               : null,
           actions: [

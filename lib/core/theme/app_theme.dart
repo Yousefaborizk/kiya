@@ -1,3 +1,6 @@
+// ═══════════════════════════════════════════════════════════
+// lib/core/theme/app_theme.dart
+// ═══════════════════════════════════════════════════════════
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -5,25 +8,26 @@ class AppColors {
   AppColors._();
 
   // ── Primary & Secondary ──
-  static const Color primary = Color(0xFF0B192C); // كحلي غامق جداً
+  static const Color primary = Color(0xFF0B192C);
   static const Color primaryLight = Color(0xFF1A365D);
-  static const Color secondary = Color(0xFFD4AF37); // ذهبي
+  static const Color secondary = Color(0xFFD4AF37);
 
   // ── Light Mode ──
-  static const Color backgroundLight = Color(0xFFF8FAFC); // خلفية فاتحة
-  static const Color backgroundLightEnd = Color(0xFFE2E8F0); // نهاية التدرج
-  static const Color surfaceLight = Color(0xFFFFFFFF);    // كروت بيضاء
-  static const Color textPrimaryLight = Color(0xFF0F172A); // نص كحلي غامق
-  static const Color textSecondaryLight = Color(0xFF475569); // نص رمادي غامق
-  static const Color borderLight = Color(0xFFCBD5E1);    // حدود واضحة
+  static const Color backgroundLight = Color(0xFFF8FAFC);
+  static const Color backgroundLightEnd = Color(0xFFE2E8F0);
+  static const Color surfaceLight = Color(0xFFFFFFFF);
+  static const Color textPrimaryLight = Color(0xFF0F172A);
+  static const Color textSecondaryLight = Color(0xFF475569);
+  static const Color borderLight = Color(0xFFCBD5E1);
 
   // ── Dark Mode ──
-  static const Color backgroundDark = Color(0xFF060B14); // خلفية كحلية غامقة
-  static const Color backgroundDarkEnd = Color(0xFF0F172A); // نهاية التدرج
-  static const Color surfaceDark = Color(0xFF111827);    // كروت غامقة
-  static const Color textPrimaryDark = Color(0xFFF8FAFC); // نص أبيض
-  static const Color textSecondaryDark = Color(0xFF94A3B8); // نص رمادي فاتح
-  static const Color borderDark = Color(0xFF1F2937);    // حدود غامقة
+  // 👇 أزرق غامق رايق (مش أسود)
+  static const Color backgroundDark = Color(0xFF0A1A33);      // أزرق غامق جداً
+  static const Color backgroundDarkEnd = Color(0xFF132D52);   // أزرق غامق
+  static const Color surfaceDark = Color(0xFF10233F);         // أزرق متوسط
+  static const Color textPrimaryDark = Color(0xFFF8FAFC);
+  static const Color textSecondaryDark = Color(0xFF94A3B8);
+  static const Color borderDark = Color(0xFF1E3A5F);          // حدود زرقاء
 
   // ── Status ──
   static const Color success = Color(0xFF10B981);
@@ -35,9 +39,6 @@ class AppColors {
 class AppTheme {
   AppTheme._();
 
-  // ═══════════════════════════════════════════════════════
-  // Light Theme
-  // ═══════════════════════════════════════════════════════
   static ThemeData get lightTheme {
     final base = ThemeData.light(useMaterial3: true);
     return base.copyWith(
@@ -50,15 +51,15 @@ class AppTheme {
         onSecondary: Colors.black,
         onSurface: AppColors.textPrimaryLight,
       ),
-      // 👇 شفاف عشان الخلفية المتحركة تظهر تحته
-      scaffoldBackgroundColor: Colors.transparent, 
+      scaffoldBackgroundColor: AppColors.backgroundLight,
       textTheme: _buildTextTheme(base.textTheme, AppColors.textPrimaryLight),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.surfaceLight,
         foregroundColor: AppColors.textPrimaryLight,
         elevation: 0,
         centerTitle: false,
-        scrolledUnderElevation: 0,
+        scrolledUnderElevation: 1,
+        shadowColor: AppColors.borderLight,
       ),
       cardTheme: CardThemeData(
         color: AppColors.surfaceLight,
@@ -81,7 +82,8 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surfaceLight,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
           borderSide: const BorderSide(color: AppColors.borderLight),
@@ -109,14 +111,12 @@ class AppTheme {
         unselectedLabelColor: AppColors.textSecondaryLight,
         indicatorColor: AppColors.primary,
         labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-        unselectedLabelStyle: TextStyle(fontWeight: FontWeight.normal, fontSize: 14),
+        unselectedLabelStyle:
+            TextStyle(fontWeight: FontWeight.normal, fontSize: 14),
       ),
     );
   }
 
-  // ═══════════════════════════════════════════════════════
-  // Dark Theme
-  // ═══════════════════════════════════════════════════════
   static ThemeData get darkTheme {
     final base = ThemeData.dark(useMaterial3: true);
     return base.copyWith(
@@ -129,15 +129,15 @@ class AppTheme {
         onSecondary: Colors.black,
         onSurface: AppColors.textPrimaryDark,
       ),
-      // 👇 شفاف عشان الخلفية المتحركة تظهر تحته
-      scaffoldBackgroundColor: Colors.transparent,
+      scaffoldBackgroundColor: AppColors.backgroundDark,
       textTheme: _buildTextTheme(base.textTheme, AppColors.textPrimaryDark),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.surfaceDark,
         foregroundColor: AppColors.textPrimaryDark,
         elevation: 0,
         centerTitle: false,
-        scrolledUnderElevation: 0,
+        scrolledUnderElevation: 1,
+        shadowColor: Colors.black,
       ),
       cardTheme: CardThemeData(
         color: AppColors.surfaceDark,
@@ -160,7 +160,8 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.05),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
@@ -188,7 +189,8 @@ class AppTheme {
         unselectedLabelColor: AppColors.textSecondaryDark,
         indicatorColor: AppColors.secondary,
         labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-        unselectedLabelStyle: TextStyle(fontWeight: FontWeight.normal, fontSize: 14),
+        unselectedLabelStyle:
+            TextStyle(fontWeight: FontWeight.normal, fontSize: 14),
       ),
     );
   }

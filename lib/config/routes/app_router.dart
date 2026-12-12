@@ -99,12 +99,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       final location = state.matchedLocation;
       final isAuthRoute = location == '/login' || location == '/splash';
 
-      // 1. لو مش مسجل دخول ومش في شاشة اللوجين أو السبلاش -> روح للوجين
       if (!isLoggedIn && !isAuthRoute) {
         return '/login';
       }
 
-      // 2. لو مسجل دخول وعمال يفتح اللوجين أو السبلاش -> روح للداشبورد
       if (isLoggedIn && isAuthRoute) {
         return '/dashboard';
       }
@@ -142,9 +140,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/activity-dashboard',
         name: 'activity-dashboard',
-        builder: (context, state) => const AppShell(
+        builder: (context, state) => AppShell(
           currentRoute: '/activity-dashboard',
-          child: ActivityDashboardScreen(),
+          child: const ActivityDashboardScreen(),
         ),
       ),
 
@@ -572,25 +570,25 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/whatsapp-inbox',
         name: 'whatsapp-inbox',
-        builder: (context, state) => const AppShell(
+        builder: (context, state) => AppShell(
           currentRoute: '/whatsapp-inbox',
-          child: WhatsAppInboxScreen(),
+          child: const WhatsAppInboxScreen(),
         ),
       ),
       GoRoute(
         path: '/facebook-inbox',
         name: 'facebook-inbox',
-        builder: (context, state) => const AppShell(
+        builder: (context, state) => AppShell(
           currentRoute: '/facebook-inbox',
-          child: FacebookInboxScreen(),
+          child: const FacebookInboxScreen(),
         ),
       ),
       GoRoute(
         path: '/whatsapp-admin',
         name: 'whatsapp-admin',
-        builder: (context, state) => const AppShell(
+        builder: (context, state) => AppShell(
           currentRoute: '/whatsapp-admin',
-          child: AdminDashboardScreen(),
+          child: const AdminDashboardScreen(),
         ),
       ),
 
@@ -706,7 +704,11 @@ class _ComingSoonScreen extends StatelessWidget {
     return AppShell(
       currentRoute: route,
       child: Scaffold(
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
           title: Text(titleKey.tr()),
           automaticallyImplyLeading: false,
           leading: isMobile

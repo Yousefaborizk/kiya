@@ -21,14 +21,22 @@ class DashboardScreen extends ConsumerWidget {
     return AppShell(
       currentRoute: '/dashboard',
       child: Scaffold(
+        // 👇 شفاف عشان تبان الخلفية المتحركة
+        backgroundColor: Colors.transparent,
         key: ValueKey('dash_${language.languageCode}'),
         appBar: AppBar(
+          // 👇 شفاف برضه
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
           title: Text('dashboard'.tr()),
           automaticallyImplyLeading: false,
           leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(),
+              ? Builder(
+                  builder: (ctx) => IconButton(
+                    icon: const Icon(Icons.menu),
+                    onPressed: () => Scaffold.of(ctx).openDrawer(),
+                  ),
                 )
               : null,
           actions: const [AppBarActions()],
@@ -44,8 +52,11 @@ class DashboardScreen extends ConsumerWidget {
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: isDark 
-                          ? [AppColors.primary, AppColors.primary.withValues(alpha: 0.8)]
+                      colors: isDark
+                          ? [
+                              AppColors.primary,
+                              AppColors.primary.withValues(alpha: 0.8)
+                            ]
                           : [AppColors.primary, AppColors.primaryLight],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -94,12 +105,17 @@ class DashboardScreen extends ConsumerWidget {
                   final employeesAsync = ref.watch(employeesListProvider);
                   return employeesAsync.when(
                     data: (employees) {
-                      final active = employees.where((e) => e.status == 'active').length;
-                      final onLeave = employees.where((e) => e.status == 'on_leave').length;
-                      
+                      final active = employees
+                          .where((e) => e.status == 'active')
+                          .length;
+                      final onLeave = employees
+                          .where((e) => e.status == 'on_leave')
+                          .length;
+
                       return LayoutBuilder(
                         builder: (context, constraints) {
-                          final crossCount = constraints.maxWidth > 900 ? 4 : 2;
+                          final crossCount =
+                              constraints.maxWidth > 900 ? 4 : 2;
                           return GridView.count(
                             crossAxisCount: crossCount,
                             shrinkWrap: true,
@@ -112,8 +128,8 @@ class DashboardScreen extends ConsumerWidget {
                                 title: 'total_employees'.tr(),
                                 value: employees.length.toString(),
                                 icon: Icons.people,
-                                // 👇 اللون هنا بقى بيتغير حسب الوضع عشان يبان
-                                color: isDark ? Colors.white : AppColors.primary,
+                                color:
+                                    isDark ? Colors.white : AppColors.primary,
                               ),
                               _StatCard(
                                 title: 'active_employees'.tr(),
@@ -147,7 +163,9 @@ class DashboardScreen extends ConsumerWidget {
                     error: (e, _) => Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
-                        child: Text('error_loading_stats'.tr(args: [e.toString()])),
+                        child: Text(
+                          'error_loading_stats'.tr(args: [e.toString()]),
+                        ),
                       ),
                     ),
                   );
@@ -221,7 +239,7 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -290,13 +308,13 @@ class _QuickAction extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: isDark 
-              ? Colors.white.withValues(alpha: 0.05) 
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.05)
               : AppColors.primary.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: isDark 
-                ? Colors.white.withValues(alpha: 0.1) 
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.1)
                 : AppColors.borderLight,
           ),
         ),
@@ -304,8 +322,8 @@ class _QuickAction extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              icon, 
-              size: 18, 
+              icon,
+              size: 18,
               color: isDark ? Colors.white : AppColors.primary,
             ),
             const SizedBox(width: 8),
