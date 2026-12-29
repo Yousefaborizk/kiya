@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/utils/postgrest_utils.dart';
 import '../../../sales/models/customer_model.dart';
 import '../models/ar_aging_model.dart';
 import '../models/customer_statement_model.dart';
@@ -10,9 +11,13 @@ import '../models/sales_by_customer_model.dart';
 import '../models/sales_by_product_model.dart';
 import '../models/stock_movement_model.dart';
 import '../models/stock_valuation_model.dart';
+import 'report_calculations.dart';
 
 class ReportsService {
   final SupabaseClient _client = Supabase.instance.client;
+
+  /// الفواتير اللي بتتحسب في التقارير: المسودة والملغية برة.
+  static const _countedStatuses = ['issued', 'paid', 'partially_paid'];
 
   // ============================================
   // CUSTOMER STATEMENT
@@ -23,9 +28,6 @@ class ReportsService {
     required DateTime toDate,
   }) async {
     try {
-      final fromStr = _fmt(fromDate);
-      final toStr = _fmt(toDate);
-
       final customerData = await _client
           .from('customers')
           .select()
@@ -33,120 +35,27 @@ class ReportsService {
           .single();
       final customer = CustomerModel.fromJson(customerData);
 
-      final openingInvoices = await _client
+      final invoices = await fetchAllRows((from, to) => _client
           .from('invoices')
-          .select('total')
+          .select(
+            'id, invoice_number, invoice_date, total, paid_amount, notes, '
+            'payments(id, amount, payment_date, reference, notes)',
+          )
           .eq('customer_id', customerId)
-          .neq('status', 'cancelled')
-          .lt('invoice_date', fromStr);
+          .inFilter('status', _countedStatuses)
+          .order('invoice_date')
+          .order('id')
+          .range(from, to));
 
-      final openingPayments = await _client
-          .from('payments')
-          .select('amount, invoices!inner(customer_id, status)')
-          .eq('invoices.customer_id', customerId)
-          .neq('invoices.status', 'cancelled')
-          .lt('payment_date', fromStr);
-
-      final openingInvoiceTotal = (openingInvoices as List).fold<double>(
-        0,
-        (s, e) => s + ((e['total'] as num?)?.toDouble() ?? 0),
-      );
-      final openingPaymentTotal = (openingPayments as List).fold<double>(
-        0,
-        (s, e) => s + ((e['amount'] as num?)?.toDouble() ?? 0),
-      );
-      final openingBalance = openingInvoiceTotal - openingPaymentTotal;
-
-      final invoicesData = await _client
-          .from('invoices')
-          .select()
-          .eq('customer_id', customerId)
-          .neq('status', 'cancelled')
-          .gte('invoice_date', fromStr)
-          .lte('invoice_date', toStr)
-          .order('invoice_date');
-
-      final paymentsData = await _client
-          .from('payments')
-          .select('*, invoices!inner(customer_id, invoice_number, status)')
-          .eq('invoices.customer_id', customerId)
-          .neq('invoices.status', 'cancelled')
-          .gte('payment_date', fromStr)
-          .lte('payment_date', toStr)
-          .order('payment_date');
-
-      final paymentsByInvoice = <String, double>{};
-      for (final p in (paymentsData as List)) {
-        final invId = p['invoice_id'] as String;
-        paymentsByInvoice[invId] =
-            (paymentsByInvoice[invId] ?? 0) + ((p['amount'] as num).toDouble());
-      }
-
+      double openingBalance = 0;
       final rawLines = <CustomerStatementLine>[];
-      int invoiceCount = 0;
-
-      for (final inv in (invoicesData as List)) {
-        final invId = inv['id'] as String;
-        final invNum = inv['invoice_number'] as String;
-        final invDate = DateTime.parse(inv['invoice_date'] as String);
-        final invTotal = (inv['total'] as num?)?.toDouble() ?? 0;
-        final invPaid = (inv['paid_amount'] as num?)?.toDouble() ?? 0;
-        final notes = inv['notes'] as String?;
-
-        if (invTotal > 0.001) {
-          rawLines.add(CustomerStatementLine(
-            date: invDate,
-            type: StatementLineType.invoice,
-            documentNumber: invNum,
-            description: notes,
-            debit: invTotal,
-            referenceId: invId,
-          ));
-          invoiceCount++;
-        }
-
-        final paidViaPayments = paymentsByInvoice[invId] ?? 0;
-        final gap = invPaid - paidViaPayments;
-        if (gap > 0.01) {
-          rawLines.add(CustomerStatementLine(
-            date: invDate,
-            type: StatementLineType.payment,
-            documentNumber: invNum,
-            description: 'paid_at_creation',
-            credit: gap,
-            referenceId: invId,
-          ));
+      for (final line in buildStatementLines(invoices)) {
+        if (daysBetween(line.date, fromDate) > 0) {
+          openingBalance += line.debit - line.credit;
+        } else if (daysBetween(line.date, toDate) >= 0) {
+          rawLines.add(line);
         }
       }
-
-      for (final p in (paymentsData as List)) {
-        final amount = (p['amount'] as num).toDouble();
-        if (amount <= 0.001) continue;
-        final invData = p['invoices'] as Map<String, dynamic>?;
-        rawLines.add(CustomerStatementLine(
-          date: DateTime.parse(p['payment_date'] as String),
-          type: StatementLineType.payment,
-          documentNumber: p['reference'] as String? ??
-              (invData?['invoice_number'] as String? ?? '-'),
-          description: p['notes'] as String?,
-          credit: amount,
-          referenceId: p['id'] as String,
-        ));
-      }
-
-      rawLines.sort((a, b) {
-        final c = a.date.compareTo(b.date);
-        if (c != 0) return c;
-        if (a.type == StatementLineType.invoice &&
-            b.type == StatementLineType.payment) {
-          return -1;
-        }
-        if (a.type == StatementLineType.payment &&
-            b.type == StatementLineType.invoice) {
-          return 1;
-        }
-        return a.documentNumber.compareTo(b.documentNumber);
-      });
 
       double running = openingBalance;
       final lines = <CustomerStatementLine>[];
@@ -176,8 +85,12 @@ class ReportsService {
         totalDebits: totalDebits,
         totalCredits: totalCredits,
         closingBalance: running,
-        invoiceCount: invoiceCount,
-        paymentCount: (paymentsData as List).length,
+        invoiceCount: rawLines
+            .where((l) => l.type == StatementLineType.invoice)
+            .length,
+        paymentCount: rawLines
+            .where((l) => l.type == StatementLineType.payment)
+            .length,
         lines: lines,
       );
     } on PostgrestException catch (e) {
@@ -203,53 +116,34 @@ class ReportsService {
           .from('invoices')
           .select(
             'id, invoice_number, invoice_date, due_date, total, paid_amount, '
-            'customer_id, customers(id, customer_code, name, phone)',
+            'customer_id, customers(id, customer_code, name, phone), '
+            'payments(amount, payment_date)',
           )
-          .inFilter('status', ['issued', 'paid', 'partially_paid']).lte(
-              'invoice_date', asOfStr);
+          .inFilter('status', _countedStatuses)
+          .lte('invoice_date', asOfStr);
 
       if (customerId != null) {
         invQuery = invQuery.eq('customer_id', customerId);
       }
 
-      final invoicesData = await invQuery.order('invoice_date');
-      final invoices = List<Map<String, dynamic>>.from(invoicesData);
-
-      if (invoices.isEmpty) {
-        return ArAgingModel.fromRows(asOfDate, const []);
-      }
-
-      final invoiceIds = invoices.map((e) => e['id'] as String).toList();
-
-      final paymentsData = await _client
-          .from('payments')
-          .select('invoice_id, amount, payment_date')
-          .inFilter('invoice_id', invoiceIds);
-
-      final paidAllMap = <String, double>{};
-      final paidAsOfMap = <String, double>{};
-
-      for (final p in (paymentsData as List)) {
-        final invId = p['invoice_id'] as String;
-        final amt = (p['amount'] as num?)?.toDouble() ?? 0;
-        final pDate = DateTime.parse(p['payment_date'] as String);
-
-        paidAllMap[invId] = (paidAllMap[invId] ?? 0) + amt;
-        if (!pDate.isAfter(asOfDate)) {
-          paidAsOfMap[invId] = (paidAsOfMap[invId] ?? 0) + amt;
-        }
-      }
+      final invoices = await fetchAllRows((from, to) =>
+          invQuery.order('invoice_date').order('id').range(from, to));
 
       final Map<String, _ArAgingAccumulator> acc = {};
 
       for (final inv in invoices) {
-        final invId = inv['id'] as String;
         final total = (inv['total'] as num?)?.toDouble() ?? 0;
         if (total <= 0.001) continue;
 
         final paidOnInvoice = (inv['paid_amount'] as num?)?.toDouble() ?? 0;
-        final paidViaPaymentsAll = paidAllMap[invId] ?? 0;
-        final paidViaPaymentsAsOf = paidAsOfMap[invId] ?? 0;
+        double paidViaPaymentsAll = 0;
+        double paidViaPaymentsAsOf = 0;
+        for (final p in (inv['payments'] as List? ?? const [])) {
+          final amount = (p['amount'] as num?)?.toDouble() ?? 0;
+          paidViaPaymentsAll += amount;
+          final paidOn = DateTime.parse(p['payment_date'] as String);
+          if (daysBetween(paidOn, asOfDate) >= 0) paidViaPaymentsAsOf += amount;
+        }
 
         final implicitGap =
             (paidOnInvoice - paidViaPaymentsAll).clamp(0.0, double.infinity);
@@ -264,7 +158,7 @@ class ReportsService {
             ? DateTime.parse(dueStr)
             : DateTime.parse(inv['invoice_date'] as String);
 
-        final daysOverdue = asOfDate.difference(refDate).inDays;
+        final daysOverdue = daysBetween(refDate, asOfDate);
 
         final cust = inv['customers'] as Map<String, dynamic>?;
         if (cust == null) continue;
@@ -307,31 +201,22 @@ class ReportsService {
       final fromStr = _fmt(fromDate);
       final toStr = _fmt(toDate);
 
-      final invoicesData = await _client
-          .from('invoices')
-          .select('id')
-          .inFilter('status', ['issued', 'paid', 'partially_paid'])
-          .gte('invoice_date', fromStr)
-          .lte('invoice_date', toStr);
-
-      final invoiceIds =
-          (invoicesData as List).map((e) => e['id'] as String).toList();
-
-      if (invoiceIds.isEmpty) {
-        return SalesByProductModel.fromRows(fromDate, toDate, const []);
-      }
-
-      final itemsData = await _client
+      final itemsData = await fetchAllRows((from, to) => _client
           .from('invoice_items')
           .select(
-            'invoice_id, product_id, quantity, unit_price, discount, total, '
+            'id, invoice_id, product_id, quantity, unit_price, discount, total, '
+            'invoices!inner(status, invoice_date, subtotal, discount), '
             'products(id, name, product_code, unit, category_id)',
           )
-          .inFilter('invoice_id', invoiceIds);
+          .inFilter('invoices.status', _countedStatuses)
+          .gte('invoices.invoice_date', fromStr)
+          .lte('invoices.invoice_date', toStr)
+          .order('id')
+          .range(from, to));
 
       final Map<String, _SalesProductAcc> acc = {};
 
-      for (final item in (itemsData as List)) {
+      for (final item in itemsData) {
         final productData = item['products'] as Map<String, dynamic>?;
         if (productData == null) continue;
 
@@ -347,6 +232,14 @@ class ReportsService {
         final total = (item['total'] as num?)?.toDouble() ?? 0;
         final gross = unitPrice * qty;
 
+        // خصم الفاتورة بيتوزع على الأصناف بنسبة قيمتها
+        final inv = item['invoices'] as Map<String, dynamic>;
+        final share = invoiceDiscountShare(
+          itemTotal: total,
+          invoiceSubtotal: (inv['subtotal'] as num?)?.toDouble() ?? 0,
+          invoiceDiscount: (inv['discount'] as num?)?.toDouble() ?? 0,
+        );
+
         final entry = acc.putIfAbsent(
           productId,
           () => _SalesProductAcc(
@@ -356,7 +249,13 @@ class ReportsService {
             unit: productData['unit'] as String? ?? 'قطعة',
           ),
         );
-        entry.addItem(invoiceId, qty, gross, discount, total);
+        entry.addItem(
+          invoiceId,
+          qty,
+          gross,
+          discount + share,
+          total - share,
+        );
       }
 
       final rows = acc.values.map((e) => e.build()).toList();
@@ -388,7 +287,7 @@ class ReportsService {
             'id, customer_id, subtotal, discount, total, '
             'customers(id, customer_code, name, phone)',
           )
-          .inFilter('status', ['issued', 'paid', 'partially_paid'])
+          .inFilter('status', _countedStatuses)
           .gte('invoice_date', fromStr)
           .lte('invoice_date', toStr);
 
@@ -396,15 +295,16 @@ class ReportsService {
         invQuery = invQuery.eq('customer_id', customerId);
       }
 
-      final invoicesData = await invQuery;
+      final invoicesData = await fetchAllRows(
+          (from, to) => invQuery.order('id').range(from, to));
 
-      if ((invoicesData as List).isEmpty) {
+      if (invoicesData.isEmpty) {
         return SalesByCustomerModel.fromRows(fromDate, toDate, const []);
       }
 
       final Map<String, _SalesCustomerAcc> acc = {};
 
-      for (final inv in (invoicesData as List)) {
+      for (final inv in invoicesData) {
         final custData = inv['customers'] as Map<String, dynamic>?;
         if (custData == null) continue;
 
@@ -448,7 +348,8 @@ class ReportsService {
 
       var prodQuery = _client
           .from('products')
-          .select('id, name, product_code, unit, min_stock_level, category_id')
+          .select('id, name, product_code, unit, min_stock_level, category_id, '
+              'inventory_stock(quantity, last_updated_at)')
           .eq('is_active', true)
           .gt('min_stock_level', 0);
 
@@ -456,25 +357,19 @@ class ReportsService {
         prodQuery = prodQuery.eq('category_id', categoryId);
       }
 
-      final productsData = await prodQuery;
-      final products = List<Map<String, dynamic>>.from(productsData);
+      final products = await fetchAllRows(
+          (from, to) => prodQuery.order('id').range(from, to));
 
       if (products.isEmpty) {
         return LowStockModel.fromRows(now, const []);
       }
 
-      final productIds = products.map((p) => p['id'] as String).toList();
-
-      final stockData = await _client
-          .from('inventory_stock')
-          .select('product_id, quantity, last_updated_at')
-          .inFilter('product_id', productIds);
-
       final Map<String, double> totalQty = {};
       final Map<String, DateTime> lastUpdated = {};
 
-      for (final s in (stockData as List)) {
-        final pid = s['product_id'] as String;
+      for (final (pid, s) in products.expand((p) =>
+          (p['inventory_stock'] as List? ?? const [])
+              .map((s) => (p['id'] as String, s as Map<String, dynamic>)))) {
         final qty = (s['quantity'] as num?)?.toDouble() ?? 0;
         totalQty[pid] = (totalQty[pid] ?? 0) + qty;
 
@@ -556,8 +451,8 @@ class ReportsService {
         stockQuery = stockQuery.eq('warehouse_id', warehouseId);
       }
 
-      final stockData = await stockQuery;
-      final stockList = List<Map<String, dynamic>>.from(stockData);
+      final stockList = await fetchAllRows(
+          (from, to) => stockQuery.order('id').range(from, to));
 
       if (stockList.isEmpty) {
         return StockValuationModel.fromRows(now, const []);
@@ -623,8 +518,13 @@ class ReportsService {
     StockMovementType? type,
   }) async {
     try {
-      final fromStr = '${_fmt(fromDate)}T00:00:00';
-      final toStr = '${_fmt(toDate)}T23:59:59';
+      // created_at متخزن بتوقيت UTC، فبنحوّل بداية ونهاية اليوم المحلي
+      final fromStr = DateTime(fromDate.year, fromDate.month, fromDate.day)
+          .toUtc()
+          .toIso8601String();
+      final toStr = DateTime(toDate.year, toDate.month, toDate.day + 1)
+          .toUtc()
+          .toIso8601String();
 
       var query = _client
           .from('inventory_transactions')
@@ -635,16 +535,19 @@ class ReportsService {
             'warehouses(id, name)',
           )
           .gte('created_at', fromStr)
-          .lte('created_at', toStr);
+          .lt('created_at', toStr);
 
       if (warehouseId != null) query = query.eq('warehouse_id', warehouseId);
       if (productId != null) query = query.eq('product_id', productId);
       if (type != null) query = query.eq('transaction_type', type.dbValue);
 
-      final data = await query.order('created_at', ascending: false);
+      final data = await fetchAllRows((from, to) => query
+          .order('created_at', ascending: false)
+          .order('id')
+          .range(from, to));
 
       final rows = <StockMovementRow>[];
-      for (final t in (data as List)) {
+      for (final t in data) {
         final productData = t['products'] as Map<String, dynamic>?;
         final warehouseData = t['warehouses'] as Map<String, dynamic>?;
         if (productData == null || warehouseData == null) continue;
@@ -654,7 +557,7 @@ class ReportsService {
 
         rows.add(StockMovementRow(
           id: t['id'] as String,
-          date: DateTime.parse(t['created_at'] as String),
+          date: DateTime.parse(t['created_at'] as String).toLocal(),
           productId: productData['id'] as String,
           productCode: productData['product_code'] as String? ?? '-',
           productName: productData['name'] as String? ?? '-',
@@ -706,10 +609,13 @@ class ReportsService {
         query = query.eq('status', status.dbValue);
       }
 
-      final data = await query.order('invoice_date', ascending: false);
+      final data = await fetchAllRows((from, to) => query
+          .order('invoice_date', ascending: false)
+          .order('id')
+          .range(from, to));
 
       final rows = <InvoiceRegisterRow>[];
-      for (final inv in (data as List)) {
+      for (final inv in data) {
         final custData = inv['customers'] as Map<String, dynamic>?;
 
         rows.add(InvoiceRegisterRow(
@@ -778,7 +684,8 @@ class _ArAgingAccumulator {
       oldestDueDate = refDate;
     }
 
-    if (daysOverdue < 0) {
+    // المستحق النهاردة لسه مش متأخر
+    if (daysOverdue <= 0) {
       current += outstanding;
     } else if (daysOverdue <= 30) {
       days1To30 += outstanding;

@@ -6,6 +6,12 @@ final authStateProvider = StreamProvider<AuthState>((ref) {
   return Supabase.instance.client.auth.onAuthStateChange;
 });
 
+/// Id of the signed-in user. Providers that hold personal data watch it, so one
+/// user's data is dropped when another signs in on the same device.
+final currentUserIdProvider = Provider<String?>((ref) {
+  return ref.watch(currentUserProvider)?.id;
+});
+
 /// Provides the currently logged-in Supabase user (null if not logged in).
 final currentUserProvider = Provider<User?>((ref) {
   final authState = ref.watch(authStateProvider);

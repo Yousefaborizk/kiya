@@ -19,7 +19,7 @@ class InventoryTransactionsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final transactionsAsync = ref.watch(inventoryTransactionsListProvider);
     final warehousesAsync = ref.watch(warehousesListProvider);
-    final productsAsync = ref.watch(productsListProvider);
+    final productsAsync = ref.watch(allProductsProvider);
     final filter = ref.watch(transactionFilterProvider);
     final theme = Theme.of(context);
 

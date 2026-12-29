@@ -39,7 +39,7 @@ class _ArAgingScreenState extends ConsumerState<ArAgingScreen> {
   }
 
   Future<void> _pickCustomer() async {
-    final customers = await ref.read(customersListProvider.future);
+    final customers = await ref.read(allCustomersProvider.future);
     if (!mounted) return;
 
     final selected = await showDialog<_CustomerOrAll>(
@@ -88,7 +88,7 @@ class _ArAgingScreenState extends ConsumerState<ArAgingScreen> {
   Widget build(BuildContext context) {
     final filter = ref.watch(arAgingFilterProvider);
     final dataAsync = ref.watch(arAgingProvider);
-    final customersAsync = ref.watch(customersListProvider);
+    final customersAsync = ref.watch(allCustomersProvider);
 
     final selectedCustomer = filter.customerId == null
         ? null

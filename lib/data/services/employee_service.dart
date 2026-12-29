@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/utils/postgrest_utils.dart';
 import '../models/employee_model.dart';
 import '../models/employee_salary_model.dart';
 import '../models/job_title_model.dart';
@@ -71,9 +72,9 @@ class EmployeeService {
       if (departmentId != null) query = query.eq('department_id', departmentId);
       if (jobTitleId != null) query = query.eq('job_title_id', jobTitleId);
       if (status != null) query = query.eq('status', status);
-      if (search != null && search.isNotEmpty) {
+      if (search != null && search.trim().isNotEmpty) {
         query = query.or(
-          'full_name.ilike.%$search%,employee_code.ilike.%$search%,phone.ilike.%$search%',
+          containsAnyFilter(['full_name', 'employee_code', 'phone'], search),
         );
       }
 

@@ -1,3 +1,5 @@
+// lib/features/sales/services/invoice_pdf_service.dart
+
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -6,9 +8,13 @@ import '../models/invoice_model.dart';
 
 class InvoicePdfService {
   static Future<void> generateAndPrint(InvoiceModel invoice) async {
-    final pdf = pw.Document();
+    // Cairo covers Arabic and Latin; the default PDF font has no Arabic at all.
+    final font = await PdfGoogleFonts.cairoRegular();
+    final fontBold = await PdfGoogleFonts.cairoBold();
+    final pdf = pw.Document(
+      theme: pw.ThemeData.withFont(base: font, bold: fontBold),
+    );
 
-    // تنسيق التاريخ
     final dateFormat = DateFormat('yyyy-MM-dd');
     final invoiceDate = dateFormat.format(invoice.invoiceDate);
     final dueDate = invoice.dueDate != null
@@ -91,6 +97,7 @@ class InvoicePdfService {
                     pw.SizedBox(height: 4),
                     pw.Text(
                       invoice.customerName ?? 'Walk-in Customer',
+                      textDirection: _directionOf(invoice.customerName),
                       style: pw.TextStyle(fontSize: 14),
                     ),
                   ],
@@ -121,13 +128,15 @@ class InvoicePdfService {
 
             // ── Items Table ──
             pw.TableHelper.fromTextArray(
-              headers: ['#', 'Product', 'Qty', 'Unit Price', 'Total'],
+              headers: ['#', 'Product', 'Details', 'Qty', 'Unit Price', 'Total'],
               data: (invoice.items ?? []).asMap().entries.map((entry) {
                 final index = entry.key + 1;
                 final item = entry.value;
+
                 return [
                   index.toString(),
-                  item.productName ?? '-',
+                  _cell(item.productName),
+                  _cell(item.description),
                   item.quantity.toString(),
                   item.unitPrice.toStringAsFixed(2),
                   item.total.toStringAsFixed(2),
@@ -148,10 +157,11 @@ class InvoicePdfService {
               ),
               columnWidths: {
                 0: const pw.FlexColumnWidth(1),
-                1: const pw.FlexColumnWidth(4),
-                2: const pw.FlexColumnWidth(1.5),
-                3: const pw.FlexColumnWidth(2),
+                1: const pw.FlexColumnWidth(3),
+                2: const pw.FlexColumnWidth(4),
+                3: const pw.FlexColumnWidth(1.5),
                 4: const pw.FlexColumnWidth(2),
+                5: const pw.FlexColumnWidth(2),
               },
             ),
             pw.SizedBox(height: 16),
@@ -206,10 +216,23 @@ class InvoicePdfService {
       ),
     );
 
-    // ── عرض المعاينة والطباعة ──
     await Printing.layoutPdf(
       onLayout: (PdfPageFormat format) async => pdf.save(),
       name: 'Invoice_${invoice.invoiceNumber ?? "Draft"}',
+    );
+  }
+
+  static pw.TextDirection _directionOf(String? text) =>
+      RegExp(r'[\u0600-\u06FF]').hasMatch(text ?? '')
+          ? pw.TextDirection.rtl
+          : pw.TextDirection.ltr;
+
+  static pw.Widget _cell(String? text) {
+    final value = (text == null || text.trim().isEmpty) ? '-' : text;
+    return pw.Text(
+      value,
+      textDirection: _directionOf(value),
+      style: const pw.TextStyle(fontSize: 11),
     );
   }
 

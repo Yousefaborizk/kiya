@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/utils/postgrest_utils.dart';
 import '../../models/product_category_model.dart';
 import '../../models/product_image_model.dart';
 import '../../models/product_model.dart';
@@ -60,15 +61,15 @@ class ProductService {
 
     if (categoryId != null) query = query.eq('category_id', categoryId);
     if (isActive != null) query = query.eq('is_active', isActive);
-    if (search != null && search.isNotEmpty) {
-      query = query.or('name.ilike.%$search%,product_code.ilike.%$search%');
+    if (search != null && search.trim().isNotEmpty) {
+      query = query.or(containsAnyFilter(['name', 'product_code'], search));
     }
 
-    final data = await query.order('created_at', ascending: false);
-    debugPrint('GET PRODUCTS: ${data.length} rows');
-    return (data as List)
-        .map((e) => ProductModel.fromJson(e as Map<String, dynamic>))
-        .toList();
+    final data = await fetchAllRows((from, to) => query
+        .order('created_at', ascending: false)
+        .order('id')
+        .range(from, to));
+    return data.map(ProductModel.fromJson).toList();
   }
 
   Future<ProductModel?> getProductById(String id) async {

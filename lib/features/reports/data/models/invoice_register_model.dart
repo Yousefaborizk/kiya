@@ -1,3 +1,5 @@
+import '../services/report_calculations.dart';
+
 enum InvoiceRegisterStatus {
   all,
   draft,
@@ -80,12 +82,12 @@ class InvoiceRegisterRow {
 
   bool get isOverdue {
     if (dueDate == null || isPaid || isCancelled) return false;
-    return DateTime.now().isAfter(dueDate!);
+    return daysBetween(dueDate!, DateTime.now()) > 0;
   }
 
   int? get daysOverdue {
     if (!isOverdue) return null;
-    return DateTime.now().difference(dueDate!).inDays;
+    return daysBetween(dueDate!, DateTime.now());
   }
 }
 
@@ -202,7 +204,7 @@ class InvoiceRegisterModel {
       totalRemaining: totalAmount - totalPaid,
       totalDiscount: totalDiscount,
       totalTax: totalTax,
-      invoiceCount: rows.length,
+      invoiceCount: paidCount + unpaidCount,
       paidCount: paidCount,
       unpaidCount: unpaidCount,
       overdueCount: overdueCount,

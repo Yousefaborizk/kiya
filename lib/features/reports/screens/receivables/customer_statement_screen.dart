@@ -90,7 +90,7 @@ class _CustomerStatementScreenState
   // Actions
   // ============================================
   Future<void> _pickCustomer() async {
-    final customers = await ref.read(customersListProvider.future);
+    final customers = await ref.read(allCustomersProvider.future);
     if (!mounted) return;
 
     final selected = await showDialog<CustomerModel>(
@@ -174,7 +174,7 @@ class _CustomerStatementScreenState
   Widget build(BuildContext context) {
     final filter = ref.watch(customerStatementFilterProvider);
     final dataAsync = ref.watch(customerStatementProvider);
-    final customersAsync = ref.watch(customersListProvider);
+    final customersAsync = ref.watch(allCustomersProvider);
 
     return AppShell(
       currentRoute: '/reports',

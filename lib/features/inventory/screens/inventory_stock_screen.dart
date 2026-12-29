@@ -36,7 +36,7 @@ class _InventoryStockScreenState extends ConsumerState<InventoryStockScreen> {
     final langCode = context.locale.languageCode;
     final stockAsync = ref.watch(inventoryStockListProvider);
     final warehousesAsync = ref.watch(warehousesListProvider);
-    final productsAsync = ref.watch(productsListProvider);
+    final productsAsync = ref.watch(allProductsProvider);
     final filter = ref.watch(stockFilterProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;

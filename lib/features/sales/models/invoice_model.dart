@@ -1,3 +1,5 @@
+// lib/features/sales/models/invoice_model.dart
+
 import 'invoice_item_model.dart';
 
 class InvoiceModel {
@@ -63,11 +65,9 @@ class InvoiceModel {
       branchId: json['branch_id'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
-      // لو جبنا بيانات العميل مع join
       customerName: json['customers'] != null
           ? (json['customers'] as Map<String, dynamic>)['name'] as String?
           : null,
-      // لو جبنا البنود مع join
       items: json['invoice_items'] != null
           ? (json['invoice_items'] as List)
               .map((e) => InvoiceItemModel.fromJson(e as Map<String, dynamic>))

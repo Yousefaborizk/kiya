@@ -19,24 +19,6 @@ Future<void> main() async {
   );
 
   // ============================================
-  // 🔑 TEMP: Print JWT for testing Edge Functions
-  // ============================================
-  // assert() block => runs only in debug, stripped in release.
-  // debugPrint   => not flagged by `avoid_print` lint.
-  assert(() {
-    final session = Supabase.instance.client.auth.currentSession;
-    if (session != null) {
-      debugPrint('🔑 USER_JWT: ${session.accessToken}');
-      debugPrint('👤 User: ${session.user.email}');
-      debugPrint('⏰ Expires: ${session.expiresAt}');
-    } else {
-      debugPrint('⚠️ No active session — user is not logged in.');
-      debugPrint('   Log in from the app, then hot-restart to get a JWT.');
-    }
-    return true;
-  }());
-
-  // ============================================
   // Initialize Localization
   // ============================================
   await EasyLocalization.ensureInitialized();

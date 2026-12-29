@@ -302,20 +302,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const ProductFormScreen(),
           ),
           GoRoute(
-            path: ':id/edit',
-            name: 'product-edit',
-            builder: (context, state) => ProductFormScreen(
-              productId: state.pathParameters['id'],
-            ),
-          ),
-          GoRoute(
-            path: ':id',
-            name: 'product-details',
-            builder: (context, state) => ProductDetailsScreen(
-              productId: state.pathParameters['id']!,
-            ),
-          ),
-          GoRoute(
             path: 'categories',
             name: 'product-categories',
             builder: (context, state) => const _ComingSoonScreen(
@@ -344,6 +330,20 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ),
               ),
             ],
+          ),
+          GoRoute(
+            path: ':id/edit',
+            name: 'product-edit',
+            builder: (context, state) => ProductFormScreen(
+              productId: state.pathParameters['id'],
+            ),
+          ),
+          GoRoute(
+            path: ':id',
+            name: 'product-details',
+            builder: (context, state) => ProductDetailsScreen(
+              productId: state.pathParameters['id']!,
+            ),
           ),
         ],
       ),

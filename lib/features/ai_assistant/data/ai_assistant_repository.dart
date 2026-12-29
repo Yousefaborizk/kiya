@@ -78,34 +78,27 @@ class AiAssistantRepository {
           .from('ai_conversations')
           .update({'title': autoTitle.trim()}).eq('id', conversationId);
     }
-
-    // 3. استدعاء الـ Edge Function في الخلفية
-    unawaited(_triggerAiResponse(conversationId));
   }
 
-  // ── إعادة توليد الرد (Regenerate) ──────────────────────
-  Future<void> regenerateResponse(String conversationId) async {
-    // بنستدعي الـ Edge Function تاني بدون إضافة رسالة جديدة
-    // الـ AI هيقرأ الـ Context ويعيد التوليد
-    unawaited(_triggerAiResponse(conversationId));
-  }
-
-  // ── استدعاء الـ Edge Function ──────────────────────────
-  Future<void> _triggerAiResponse(String conversationId) async {
+  // ── طلب رد المساعد على آخر رسالة (وكمان لإعادة التوليد) ──
+  /// بينتظر الرد فعلاً، ولو حصل خطأ بيرميه عشان الشاشة تعرضه.
+  Future<void> requestReply(String conversationId) async {
     try {
       final res = await _supabase.functions.invoke(
         'ai-assistant',
         body: {'conversation_id': conversationId},
-      );
+      ).timeout(const Duration(seconds: 120));
       final data = res.data;
-      if (data is Map && data['success'] == true) {
-        debugPrint('✅ AI replied (${data['tokens_used']} tokens)');
-      } else {
-        debugPrint('⚠️ AI unexpected response: $data');
-      }
-    } catch (e) {
-      debugPrint('⚠️ AI invocation failed: $e');
-      rethrow;
+      if (data is Map && data['success'] == true) return;
+      debugPrint('AI unexpected response');
+      throw AiException('ai_err_no_reply'.tr());
+    } on FunctionException catch (e) {
+      debugPrint('AI invocation failed: ${e.status}');
+      throw AiException(
+        (e.status == 429 ? 'ai_err_busy' : 'ai_err_no_reply').tr(),
+      );
+    } on TimeoutException {
+      throw AiException('ai_err_no_reply'.tr());
     }
   }
 }

@@ -58,7 +58,7 @@ class _InventoryTransactionFormScreenState
         productId: _productId!,
         warehouseId: _warehouseId!,
         transactionType: _transactionType,
-        quantity: double.parse(_qtyCtrl.text),
+        quantity: double.parse(_qtyCtrl.text.trim()),
         notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
         createdAt: DateTime.now(),
       );
@@ -94,7 +94,7 @@ class _InventoryTransactionFormScreenState
 
   @override
   Widget build(BuildContext context) {
-    final productsAsync = ref.watch(productsListProvider);
+    final productsAsync = ref.watch(allActiveProductsProvider);
     final warehousesAsync = ref.watch(warehousesListProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -222,10 +222,16 @@ class _InventoryTransactionFormScreenState
                                 controller: _qtyCtrl,
                                 keyboardType: TextInputType.number,
                                 decoration: const InputDecoration(hintText: '0'),
-                                validator: (v) => InventoryValidators.positiveNumber(
-                                  v,
-                                  message: 'invalid_quantity'.tr(),
-                                ),
+                                // الجرد ممكن يطلع صفر، لكن الوارد والمنصرف لأ
+                                validator: (v) => _transactionType == 'adjustment'
+                                    ? InventoryValidators.nonNegativeNumber(
+                                        v,
+                                        message: 'invalid_quantity'.tr(),
+                                      )
+                                    : InventoryValidators.positiveNumber(
+                                        v,
+                                        message: 'invalid_quantity'.tr(),
+                                      ),
                               ),
                             ),
                             LabeledField(

@@ -1,7 +1,10 @@
+// lib/features/inventory/data/services/inventory_service.dart
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/utils/postgrest_utils.dart';
 import '../../models/inventory_stock_model.dart';
 import '../../models/inventory_transaction_model.dart';
 import '../../models/warehouse_model.dart';
@@ -69,10 +72,16 @@ class InventoryService {
     try {
       var query = _client
           .from(AppConstants.tableInventoryStock)
-          .select('*, products(name, product_code)');
+          .select('*, products!inner(name, product_code)');
 
       if (warehouseId != null) query = query.eq('warehouse_id', warehouseId);
       if (productId != null) query = query.eq('product_id', productId);
+      if (search != null && search.trim().isNotEmpty) {
+        query = query.or(
+          containsAnyFilter(['name', 'product_code'], search),
+          referencedTable: 'products',
+        );
+      }
 
       final data = await query.order('last_updated_at', ascending: false);
       debugPrint('GET STOCK: ${data.length} rows');
@@ -109,8 +118,7 @@ class InventoryService {
     String? transactionType,
   }) async {
     try {
-      var query =
-          _client.from(AppConstants.tableInventoryTransactions).select();
+      var query = _client.from(AppConstants.tableInventoryTransactions).select();
 
       if (warehouseId != null) query = query.eq('warehouse_id', warehouseId);
       if (productId != null) query = query.eq('product_id', productId);
@@ -122,8 +130,7 @@ class InventoryService {
       debugPrint('GET TRANSACTIONS: ${data.length} rows');
 
       return (data as List)
-          .map((e) =>
-              InventoryTransactionModel.fromJson(e as Map<String, dynamic>))
+          .map((e) => InventoryTransactionModel.fromJson(e as Map<String, dynamic>))
           .toList();
     } catch (e) {
       debugPrint('GET TRANSACTIONS ERROR: $e');
@@ -131,20 +138,25 @@ class InventoryService {
     }
   }
 
+  /// إضافة حركة مخزنية (in / out / adjustment)
+  ///
+  /// الرصيد بيتحدث في قاعدة البيانات مع الحركة نفسها (trigger)،
+  /// فالتطبيق ما بيلمسش جدول الرصيد عشان الكمية ما تتحسبش مرتين.
   Future<void> createTransaction(
     InventoryTransactionModel transaction,
   ) async {
     try {
       final payload = transaction.toJson();
       payload['created_by'] = _client.auth.currentUser?.id;
-      debugPrint('CREATE TRANSACTION PAYLOAD: $payload');
       await _client
           .from(AppConstants.tableInventoryTransactions)
           .insert(payload);
-      debugPrint('TRANSACTION CREATED SUCCESSFULLY');
-    } catch (e) {
-      debugPrint('CREATE TRANSACTION ERROR: $e');
-      rethrow;
+    } on PostgrestException catch (e) {
+      debugPrint('CREATE TRANSACTION ERROR: ${e.code} - ${e.message}');
+      if (e.code == '42501') {
+        throw Exception('ليس لديك صلاحية لتسجيل حركة مخزون');
+      }
+      throw Exception(e.message);
     }
   }
 }

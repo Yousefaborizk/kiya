@@ -38,6 +38,12 @@ final customersListProvider =
   );
 });
 
+/// كل العملاء بدون فلتر البحث بتاع شاشة العملاء (للفواتير والتقارير)
+final allCustomersProvider =
+    FutureProvider.autoDispose<List<CustomerModel>>((ref) async {
+  return ref.watch(salesServiceProvider).getCustomers();
+});
+
 /// عميل واحد بالـ id (للـ profile / edit)
 final customerByIdProvider =
     FutureProvider.autoDispose.family<CustomerModel?, String>((ref, id) async {

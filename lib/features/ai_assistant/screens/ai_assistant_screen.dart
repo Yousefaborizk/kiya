@@ -37,7 +37,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   // ── إرسال الرسالة ──────────────────────────────────
   Future<void> _handleSend() async {
     final text = _inputCtrl.text.trim();
-    if (text.isEmpty || _sending) return;
+    if (text.isEmpty || _sending || _waitingForReply) return;
 
     final repo = ref.read(aiAssistantRepoProvider);
     final currentId = ref.read(currentConversationIdProvider);
@@ -70,11 +70,10 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         autoTitle: autoTitle,
       );
 
-      Future.delayed(const Duration(seconds: 60), () {
-        if (mounted && _waitingForReply) {
-          setState(() => _waitingForReply = false);
-        }
-      });
+      // الرسالة اتحفظت؛ نفتح خانة الكتابة وننتظر الرد
+      if (mounted) setState(() => _sending = false);
+      await repo.requestReply(conversationId);
+      if (mounted) setState(() => _waitingForReply = false);
     } on AiException catch (e) {
       _snack(e.message, isError: true);
       if (mounted) setState(() => _waitingForReply = false);
@@ -97,7 +96,11 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       // نطلب من الـ AI إعادة التوليد بناءً على الـ Context الموجود
       await ref
           .read(aiAssistantRepoProvider)
-          .regenerateResponse(conversationId);
+          .requestReply(conversationId);
+      if (mounted) setState(() => _waitingForReply = false);
+    } on AiException catch (e) {
+      if (mounted) setState(() => _waitingForReply = false);
+      _snack(e.message, isError: true);
     } catch (e) {
       if (mounted) setState(() => _waitingForReply = false);
       _snack('ai_err_send_failed'.tr(), isError: true);
@@ -311,7 +314,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         _InputBar(
           controller: _inputCtrl,
           focusNode: _focusNode,
-          sending: _sending,
+          sending: _sending || _waitingForReply,
           onSend: _handleSend,
         ),
       ],
@@ -339,7 +342,10 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             ),
             const SizedBox(height: 16),
             ElevatedButton(
-              onPressed: () => setState(() {}),
+              onPressed: () {
+                final id = ref.read(currentConversationIdProvider);
+                if (id != null) ref.invalidate(messagesProvider(id));
+              },
               child: Text('common_retry'.tr()),
             ),
           ],

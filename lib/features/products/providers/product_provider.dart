@@ -10,7 +10,7 @@ import '../data/services/product_service.dart';
 // ============================================
 class ProductFilter {
   final String? categoryId;
-  final String? status; // 👈 ضفناها عشان تفلتر النشط وغير النشط
+  final String? status; // active / inactive / null (all)
   final String search;
 
   const ProductFilter({
@@ -48,7 +48,7 @@ final productFilterProvider =
     StateProvider<ProductFilter>((ref) => const ProductFilter());
 
 // ============================================
-// Products List (مع الفلترة)
+// Products List (مع الفلترة) — للاستخدام في شاشة المنتجات
 // ============================================
 final productsListProvider =
     FutureProvider.autoDispose<List<ProductModel>>((ref) async {
@@ -62,6 +62,24 @@ final productsListProvider =
         : (filter.status == 'inactive' ? false : null),
     search: filter.search.isEmpty ? null : filter.search,
   );
+});
+
+// ============================================
+// 👇 كل المنتجات النشطة — بدون أي فلتر
+// (للاستخدام في Dropdowns زي شاشة الفاتورة)
+// ============================================
+final allActiveProductsProvider =
+    FutureProvider.autoDispose<List<ProductModel>>((ref) async {
+  final service = ref.watch(productServiceProvider);
+  return service.getProducts(isActive: true);
+});
+
+// ============================================
+// كل المنتجات حتى الموقوفة — لعرض أسماء المنتجات في شاشات المخزون
+// ============================================
+final allProductsProvider =
+    FutureProvider.autoDispose<List<ProductModel>>((ref) async {
+  return ref.watch(productServiceProvider).getProducts();
 });
 
 // ============================================

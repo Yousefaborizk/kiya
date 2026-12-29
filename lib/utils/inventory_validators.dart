@@ -13,4 +13,12 @@ class InventoryValidators {
     if (n == null || n <= 0) return message;
     return null;
   }
+
+  static String? nonNegativeNumber(String? value,
+      {String message = 'يجب ألا يكون الرقم سالباً'}) {
+    if (value == null || value.trim().isEmpty) return 'هذا الحقل مطلوب';
+    final n = double.tryParse(value.trim());
+    if (n == null || n < 0) return message;
+    return null;
+  }
 }

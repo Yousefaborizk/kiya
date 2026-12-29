@@ -23,7 +23,9 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
     final invoice = ref.read(invoiceByIdProvider(widget.invoiceId)).valueOrNull;
     if (invoice == null) return;
 
-    final remaining = invoice.total - invoice.paidAmount;
+    final remaining = double.parse(
+      (invoice.total - invoice.paidAmount).toStringAsFixed(2),
+    );
     if (remaining <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('الفاتورة مسددة بالكامل')),
@@ -33,7 +35,7 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
 
     final amountCtrl = TextEditingController();
     final referenceCtrl = TextEditingController();
-    String? method;
+    String method = 'cash';
     String? errorText;
 
     final saved = await showDialog<bool>(
@@ -80,7 +82,7 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                       child: Text('bank_transfer'.tr()),
                     ),
                   ],
-                  onChanged: (v) => method = v,
+                  onChanged: (v) => method = v ?? method,
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
@@ -123,7 +125,7 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
         final payment = PaymentModel(
           id: '',
           invoiceId: widget.invoiceId,
-          amount: double.parse(amountCtrl.text),
+          amount: double.parse(amountCtrl.text.trim()),
           paymentDate: DateTime.now(),
           paymentMethod: method,
           reference: referenceCtrl.text.trim().isEmpty
@@ -153,6 +155,56 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
           );
         }
       }
+    }
+  }
+
+  bool _cancelling = false;
+
+  Future<void> _cancelInvoice() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('cancel_invoice'.tr()),
+        content: Text('cancel_invoice_confirm'.tr()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('no_btn'.tr()),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              'cancel_invoice'.tr(),
+              style: const TextStyle(color: AppColors.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    setState(() => _cancelling = true);
+    try {
+      await ref.read(salesServiceProvider).cancelInvoice(widget.invoiceId);
+      ref.invalidate(invoiceByIdProvider(widget.invoiceId));
+      ref.invalidate(invoicesListProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('invoice_cancelled'.tr()),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
     }
   }
 
@@ -260,17 +312,39 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                                 ),
                               ),
                               const Divider(height: 24),
+                              
+                              // 👇 عرض البنود مع التفاصيل
                               if (invoice.items != null)
                                 ...invoice.items!.map((item) => Padding(
-                                      padding: const EdgeInsets.only(bottom: 8),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
+                                      padding: const EdgeInsets.only(bottom: 12),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Text(item.productName ?? '-'),
-                                          Text(
-                                            '${item.quantity} x ${item.unitPrice} = ${item.total}',
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  item.productName ?? '-',
+                                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                                ),
+                                              ),
+                                              Text(
+                                                '${item.quantity} x ${item.unitPrice} = ${item.total}',
+                                              ),
+                                            ],
                                           ),
+                                          // عرض الوصف
+                                          if (item.description != null && item.description!.isNotEmpty) ...[
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              item.description!,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                              ),
+                                            ),
+                                          ],
                                         ],
                                       ),
                                     ))
@@ -291,6 +365,12 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                                 label: 'subtotal'.tr(),
                                 value: invoice.subtotal.toStringAsFixed(2),
                               ),
+                              if (invoice.discount > 0)
+                                _TotalRow(
+                                  label: 'discount'.tr(),
+                                  value:
+                                      '-${invoice.discount.toStringAsFixed(2)}',
+                                ),
                               _TotalRow(
                                 label: 'tax'.tr(),
                                 value: invoice.tax.toStringAsFixed(2),
@@ -334,11 +414,12 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                  TextButton.icon(
-                                    onPressed: _showAddPaymentDialog,
-                                    icon: const Icon(Icons.add, size: 18),
-                                    label: Text('add_payment'.tr()),
-                                  ),
+                                  if (invoice.status != 'cancelled')
+                                    TextButton.icon(
+                                      onPressed: _showAddPaymentDialog,
+                                      icon: const Icon(Icons.add, size: 18),
+                                      label: Text('add_payment'.tr()),
+                                    ),
                                 ],
                               ),
                               const Divider(height: 24),
@@ -357,6 +438,19 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 16),
                         ),
                       ),
+                      if (invoice.status == 'issued' &&
+                          invoice.paidAmount <= 0) ...[
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: _cancelling ? null : _cancelInvoice,
+                          icon: const Icon(Icons.cancel_outlined),
+                          label: Text('cancel_invoice'.tr()),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.error,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
