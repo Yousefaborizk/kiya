@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../crm/providers/crm_providers.dart';
+import '../../crm/widgets/customer_crm_tab.dart';
 import '../models/customer_model.dart';
 import '../providers/sales_provider.dart';
 
@@ -17,32 +19,50 @@ class CustomerProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final customerAsync = ref.watch(customerByIdProvider(customerId));
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('customer_profile'.tr()),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit),
-            tooltip: 'edit'.tr(),
-            onPressed: () => context.push('/sales/customers/$customerId/edit'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'refresh'.tr(),
-            onPressed: () => ref.invalidate(customerByIdProvider(customerId)),
-          ),
-        ],
-      ),
-      body: customerAsync.when(
-        data: (customer) {
-          if (customer == null) {
-            return Center(child: Text('customer_not_found'.tr()));
-          }
-          return _CustomerProfileBody(customer: customer);
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) =>
-            Center(child: Text('error_label'.tr(args: [e.toString()]))),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title:
+              Text(customerAsync.valueOrNull?.name ?? 'customer_profile'.tr()),
+          bottom: TabBar(tabs: [
+            Tab(text: 'crm_tab_activity'.tr()),
+            Tab(text: 'crm_tab_details'.tr()),
+          ]),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.edit),
+              tooltip: 'edit'.tr(),
+              onPressed: () =>
+                  context.push('/sales/customers/$customerId/edit'),
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: 'refresh'.tr(),
+              onPressed: () {
+                ref.invalidate(customerByIdProvider(customerId));
+                refreshCrm(ref);
+              },
+            ),
+          ],
+        ),
+        body: customerAsync.when(
+          data: (customer) {
+            if (customer == null) {
+              return Center(child: Text('customer_not_found'.tr()));
+            }
+            return TabBarView(children: [
+              CustomerCrmTab(
+                customerId: customer.id,
+                customerName: customer.name,
+              ),
+              _CustomerProfileBody(customer: customer),
+            ]);
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) =>
+              Center(child: Text('error_label'.tr(args: [e.toString()]))),
+        ),
       ),
     );
   }
@@ -174,7 +194,8 @@ class _HeaderCard extends StatelessWidget {
                       customer.legalName!,
                       style: TextStyle(
                         fontSize: 14,
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                        color:
+                            theme.colorScheme.onSurface.withValues(alpha: 0.6),
                       ),
                     ),
                   ],
@@ -184,7 +205,8 @@ class _HeaderCard extends StatelessWidget {
                       Text(
                         customer.customerCode ?? '-',
                         style: TextStyle(
-                          color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                          color: theme.colorScheme.onSurface
+                              .withValues(alpha: 0.6),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -263,7 +285,8 @@ class _ContactCard extends StatelessWidget {
               Row(
                 children: [
                   Icon(Icons.phone_outlined,
-                      size: 18, color: isDark ? Colors.white70 : AppColors.primary),
+                      size: 18,
+                      color: isDark ? Colors.white70 : AppColors.primary),
                   const SizedBox(width: 8),
                   Text(
                     'phones'.tr(),
@@ -279,7 +302,8 @@ class _ContactCard extends StatelessWidget {
               Row(
                 children: [
                   Icon(Icons.email_outlined,
-                      size: 18, color: isDark ? Colors.white70 : AppColors.primary),
+                      size: 18,
+                      color: isDark ? Colors.white70 : AppColors.primary),
                   const SizedBox(width: 8),
                   Text(
                     'emails'.tr(),
@@ -419,7 +443,8 @@ class _SocialCard extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 leading: Icon(Icons.language,
-                    size: 18, color: isDark ? Colors.white70 : AppColors.primary),
+                    size: 18,
+                    color: isDark ? Colors.white70 : AppColors.primary),
                 title: Text(customer.website!),
                 subtitle: Text('website'.tr()),
                 trailing: IconButton(

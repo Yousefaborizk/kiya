@@ -16,6 +16,7 @@ import '../../features/accounting/screens/reports/income_statement_screen.dart';
 import '../../features/accounting/screens/reports/trial_balance_screen.dart';
 import '../../features/ai_assistant/screens/ai_assistant_screen.dart';
 import '../../features/ai_business_hunter/screens/ai_business_hunter_screen.dart';
+import '../../features/crm/crm_routes.dart';
 import '../../features/inventory/screens/inventory_stock_screen.dart';
 import '../../features/inventory/screens/inventory_transaction_form_screen.dart';
 import '../../features/inventory/screens/inventory_transactions_screen.dart';
@@ -383,7 +384,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'new',
             name: 'invoice-new',
-            builder: (context, state) => const InvoiceFormScreen(),
+            builder: (context, state) => InvoiceFormScreen(
+              customerId: state.uri.queryParameters['customer'],
+              dealId: state.uri.queryParameters['deal'],
+            ),
           ),
           GoRoute(
             path: 'customers',
@@ -420,6 +424,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+
+      // ════════════════════════════════════════════
+      // CRM: pipeline, tasks, leads
+      // ════════════════════════════════════════════
+      ...crmRoutes,
 
       // ════════════════════════════════════════════
       // PAYMENTS & EXPENSES

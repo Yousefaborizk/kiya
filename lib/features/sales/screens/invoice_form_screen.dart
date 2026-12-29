@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../features/crm/providers/crm_providers.dart';
 import '../../../features/inventory/models/warehouse_model.dart';
 import '../../../features/inventory/providers/warehouse_provider.dart';
 import '../../../features/products/models/product_model.dart';
@@ -18,7 +19,11 @@ import '../models/invoice_model.dart';
 import '../providers/sales_provider.dart';
 
 class InvoiceFormScreen extends ConsumerStatefulWidget {
-  const InvoiceFormScreen({super.key});
+  /// Chosen in advance when the invoice is made from a deal.
+  final String? customerId;
+  final String? dealId;
+
+  const InvoiceFormScreen({super.key, this.customerId, this.dealId});
 
   @override
   ConsumerState<InvoiceFormScreen> createState() => _InvoiceFormScreenState();
@@ -26,7 +31,7 @@ class InvoiceFormScreen extends ConsumerStatefulWidget {
 
 class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
   final _formKey = GlobalKey<FormState>();
-  String? _customerId;
+  late String? _customerId = widget.customerId;
 
   final _discountCtrl = TextEditingController(text: '0');
   final _taxCtrl = TextEditingController(text: '0');
@@ -118,7 +123,20 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
 
       final service = ref.read(salesServiceProvider);
 
-      await service.createInvoice(invoice, _items);
+      final invoiceId = await service.createInvoice(invoice, _items);
+
+      // The invoice is saved by now: a failed link must not look like a failed
+      // invoice, or the user would save it twice.
+      if (widget.dealId != null) {
+        try {
+          await ref
+              .read(crmServiceProvider)
+              .linkInvoice(widget.dealId!, invoiceId);
+        } catch (e) {
+          debugPrint('LINK DEAL ERROR: $e');
+        }
+        if (mounted) refreshCrm(ref);
+      }
 
       if (!mounted) return;
 
@@ -127,7 +145,13 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
       );
 
       ref.invalidate(invoicesListProvider);
-      context.go('/sales');
+      if (widget.dealId != null) {
+        context.canPop()
+            ? context.pop()
+            : context.go('/crm/deals/${widget.dealId}');
+      } else {
+        context.go('/sales');
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

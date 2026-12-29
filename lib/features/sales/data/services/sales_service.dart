@@ -103,7 +103,8 @@ class SalesService {
     return InvoiceModel.fromJson(data);
   }
 
-  Future<void> createInvoice(
+  /// يرجّع الـ id بتاع الفاتورة الجديدة.
+  Future<String> createInvoice(
     InvoiceModel invoice,
     List<InvoiceItemModel> items,
   ) async {
@@ -122,12 +123,13 @@ class SalesService {
               })
           .toList();
 
-      await _client.rpc('create_invoice_with_items', params: {
+      final id = await _client.rpc('create_invoice_with_items', params: {
         'p_invoice': invoicePayload,
         'p_items': itemsPayload,
       });
 
       debugPrint('INVOICE CREATED SUCCESSFULLY');
+      return id as String;
     } on PostgrestException catch (e) {
       debugPrint('POSTGRES ERROR CODE: ${e.code}');
       debugPrint('POSTGRES ERROR MESSAGE: ${e.message}');

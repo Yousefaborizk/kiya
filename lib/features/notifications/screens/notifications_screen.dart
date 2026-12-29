@@ -104,6 +104,8 @@ class _NotificationTile extends ConsumerWidget {
         return Icons.inventory_2;
       case 'lead':
         return Icons.person_search;
+      case 'task':
+        return Icons.task_alt;
       default:
         return Icons.notifications;
     }
@@ -145,6 +147,14 @@ class _NotificationTile extends ConsumerWidget {
         break;
       case 'lead':
         context.push('/ai-business-hunter');
+        break;
+      case 'crm_task':
+        context.push('/crm/tasks');
+        break;
+      case 'crm_deal':
+        if (item.referenceId != null) {
+          context.push('/crm/deals/${item.referenceId}');
+        }
         break;
       default:
         // Nothing to navigate to — just mark as read

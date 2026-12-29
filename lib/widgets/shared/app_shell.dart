@@ -205,6 +205,10 @@ class AppSidebar extends StatelessWidget {
                     _SubItem(
                         titleKey: 'nav_customers',
                         route: '/sales/customers'),
+                    _SubItem(
+                        titleKey: 'nav_crm_pipeline', route: '/crm/pipeline'),
+                    _SubItem(titleKey: 'nav_crm_tasks', route: '/crm/tasks'),
+                    _SubItem(titleKey: 'nav_crm_leads', route: '/crm/leads'),
                   ],
                 ),
                 _NavItem(

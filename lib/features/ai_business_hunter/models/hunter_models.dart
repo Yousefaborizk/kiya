@@ -119,6 +119,7 @@ class HunterLead {
   final List<String> scoreReasons;
   final String? outreachMessage;
   final String status; // new|saved|ignored|contacted
+  final String? customerId; // set once the lead became a customer
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -140,6 +141,7 @@ class HunterLead {
     required this.scoreReasons,
     this.outreachMessage,
     required this.status,
+    this.customerId,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -176,6 +178,7 @@ class HunterLead {
       scoreReasons: _asStringList(json['score_reasons']),
       outreachMessage: _asNullableString(json['outreach_message']),
       status: json['status'] as String? ?? 'new',
+      customerId: json['customer_id'] as String?,
       createdAt: _asDateTime(json['created_at']) ?? DateTime.now().toUtc(),
       updatedAt: _asDateTime(json['updated_at']) ?? DateTime.now().toUtc(),
     );
