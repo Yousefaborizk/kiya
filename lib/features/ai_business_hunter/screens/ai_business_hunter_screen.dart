@@ -108,7 +108,7 @@ class _AiBusinessHunterScreenState
               ? Builder(
                   builder: (context) => IconButton(
                     icon: const Icon(Icons.menu),
-                    onPressed: () => Scaffold.of(context).openDrawer(),
+                    onPressed: () => openAppDrawer(context),
                   ),
                 )
               : null,

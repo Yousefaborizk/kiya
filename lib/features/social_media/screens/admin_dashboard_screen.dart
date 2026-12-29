@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../widgets/shared/app_shell.dart';
 import '../services/whatsapp_service.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -22,6 +23,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: pageLeading(context),
         title: const Text('لوحة تحكم الموظفين (الواتساب)'),
         actions: [
           IconButton(

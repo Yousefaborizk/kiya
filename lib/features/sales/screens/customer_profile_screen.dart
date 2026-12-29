@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/access/app_access.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../providers/current_role_provider.dart';
 import '../models/customer_model.dart';
 import '../providers/sales_provider.dart';
 
@@ -21,7 +23,7 @@ class CustomerProfileScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text('customer_profile'.tr()),
         actions: [
-          IconButton(
+          if (ref.watch(canProvider(AppAction.editCustomers))) IconButton(
             icon: const Icon(Icons.edit),
             tooltip: 'edit'.tr(),
             onPressed: () => context.push('/sales/customers/$customerId/edit'),
@@ -48,13 +50,13 @@ class CustomerProfileScreen extends ConsumerWidget {
   }
 }
 
-class _CustomerProfileBody extends StatelessWidget {
+class _CustomerProfileBody extends ConsumerWidget {
   final CustomerModel customer;
 
   const _CustomerProfileBody({required this.customer});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Center(
@@ -105,7 +107,7 @@ class _CustomerProfileBody extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
               ],
-              ElevatedButton.icon(
+              if (ref.watch(canProvider(AppAction.editCustomers))) ElevatedButton.icon(
                 onPressed: () =>
                     context.push('/sales/customers/${customer.id}/edit'),
                 icon: const Icon(Icons.edit),

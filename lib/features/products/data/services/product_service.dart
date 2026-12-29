@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/postgrest_utils.dart';
+import '../../../../core/utils/storage_files.dart';
 import '../../models/product_category_model.dart';
 import '../../models/product_image_model.dart';
 import '../../models/product_model.dart';
@@ -18,7 +20,7 @@ class ProductService {
         .from(AppConstants.tableProductCategories)
         .select()
         .eq('is_active', true)
-        .order('name');
+        .order('name', ascending: true);
     return (data as List)
         .map((e) => ProductCategoryModel.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -52,10 +54,13 @@ class ProductService {
   // ============================================
   // PRODUCTS
   // ============================================
+  /// All matching products, or only rows [from] to [to] for a list that pages.
   Future<List<ProductModel>> getProducts({
     String? categoryId,
     String? search,
     bool? isActive,
+    int? from,
+    int? to,
   }) async {
     var query = _client.from(AppConstants.tableProducts).select();
 
@@ -65,10 +70,13 @@ class ProductService {
       query = query.or(containsAnyFilter(['name', 'product_code'], search));
     }
 
-    final data = await fetchAllRows((from, to) => query
+    Future<List<Map<String, dynamic>>> page(int from, int to) => query
         .order('created_at', ascending: false)
         .order('id')
-        .range(from, to));
+        .range(from, to);
+    final data = from != null && to != null
+        ? await page(from, to)
+        : await fetchAllRows(page);
     return data.map(ProductModel.fromJson).toList();
   }
 
@@ -126,17 +134,50 @@ class ProductService {
         .from(AppConstants.tableProductImages)
         .select()
         .eq('product_id', productId)
-        .order('sort_order');
+        .order('sort_order', ascending: true);
     return (data as List)
         .map((e) => ProductImageModel.fromJson(e as Map<String, dynamic>))
         .toList();
   }
 
-  Future<void> addProductImage(ProductImageModel image) async {
-    await _client.from(AppConstants.tableProductImages).insert(image.toJson());
+  /// Uploads the pictures; the first one becomes the main picture when the
+  /// product has none yet.
+  Future<void> uploadProductImages(
+    ProductModel product,
+    List<XFile> files,
+  ) async {
+    final existing = await getProductImages(product.id);
+    var order = existing.isEmpty ? 0 : existing.last.sortOrder + 1;
+    var hasMain = (product.imageUrl ?? '').isNotEmpty;
+    for (final file in files) {
+      final url = await uploadPublicImage(
+          AppConstants.bucketProductImages, product.id, file);
+      await _client.from(AppConstants.tableProductImages).insert({
+        'product_id': product.id,
+        'image_url': url,
+        'sort_order': order++,
+      });
+      if (!hasMain) {
+        await updateProduct(product.id, {'image_url': url});
+        hasMain = true;
+      }
+    }
   }
 
-  Future<void> deleteProductImage(String id) async {
-    await _client.from(AppConstants.tableProductImages).delete().eq('id', id);
+  /// Deletes a picture. When it was the main one, the next takes its place.
+  Future<void> removeProductImage(
+    ProductModel product,
+    ProductImageModel image,
+  ) async {
+    await _client
+        .from(AppConstants.tableProductImages)
+        .delete()
+        .eq('id', image.id);
+    if (product.imageUrl == image.imageUrl) {
+      final left = await getProductImages(product.id);
+      await updateProduct(
+          product.id, {'image_url': left.firstOrNull?.imageUrl});
+    }
+    await removePublicImage(AppConstants.bucketProductImages, image.imageUrl);
   }
 }

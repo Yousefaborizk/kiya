@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/paging/paged_notifier.dart';
+
 import '../data/models/account_model.dart';
 import '../data/models/financial_statement_model.dart';
 import '../data/models/journal_entry_model.dart';
@@ -47,16 +49,24 @@ class JournalFilter {
 final journalFilterProvider =
     StateProvider<JournalFilter>((ref) => const JournalFilter());
 
+class JournalEntriesNotifier extends PagedNotifier<JournalEntryModel> {
+  @override
+  Future<List<JournalEntryModel>> Function(int, int) setup() {
+    final filter = ref.watch(journalFilterProvider);
+    final service = ref.watch(accountingServiceProvider);
+    return (from, to) => service.getJournalEntries(
+          status: filter.status,
+          fromDate: filter.fromDate,
+          toDate: filter.toDate,
+          from: from,
+          to: to,
+        );
+  }
+}
+
 final journalEntriesListProvider =
-    FutureProvider.autoDispose<List<JournalEntryModel>>((ref) async {
-  final filter = ref.watch(journalFilterProvider);
-  final service = ref.watch(accountingServiceProvider);
-  return service.getJournalEntries(
-    status: filter.status,
-    fromDate: filter.fromDate,
-    toDate: filter.toDate,
-  );
-});
+    AsyncNotifierProvider.autoDispose<JournalEntriesNotifier, List<JournalEntryModel>>(
+        JournalEntriesNotifier.new);
 
 final journalEntryByIdProvider = FutureProvider.autoDispose
     .family<JournalEntryModel?, String>((ref, id) async {

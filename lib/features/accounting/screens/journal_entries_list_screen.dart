@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/access/app_access.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../providers/current_role_provider.dart';
 import '../../../widgets/empty_state_widget.dart';
 import '../../../widgets/shared/app_bar_actions.dart';
 import '../../../widgets/shared/app_shell.dart';
+import '../../../widgets/shared/paged_list_view.dart';
 import '../data/models/journal_entry_model.dart';
 import '../providers/accounting_provider.dart';
 
@@ -15,6 +18,7 @@ class JournalEntriesListScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final canAdd = ref.watch(canProvider(AppAction.editJournal));
     final entriesAsync = ref.watch(journalEntriesListProvider);
     final filter = ref.watch(journalFilterProvider);
 
@@ -24,12 +28,7 @@ class JournalEntriesListScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text('journal_entries'.tr()),
           automaticallyImplyLeading: false,
-          leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(context),   
-                )
-              : null,
+          leading: pageLeading(context),
           actions: [
             IconButton(
               icon: const Icon(Icons.refresh),
@@ -39,7 +38,7 @@ class JournalEntriesListScreen extends ConsumerWidget {
             const AppBarActions(),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: !canAdd ? null : FloatingActionButton.extended(
           onPressed: () => context.push('/accounting/journal/new'),
           icon: const Icon(Icons.add),
           label: Text('add_journal_entry'.tr()),
@@ -89,11 +88,13 @@ class JournalEntriesListScreen extends ConsumerWidget {
                         icon: Icons.receipt_long_outlined,
                         title: 'no_journal_entries'.tr(),
                         subtitle: 'no_journal_entries_subtitle'.tr(),
-                        actionLabel: 'add_journal_entry'.tr(),
+                        actionLabel: canAdd ? 'add_journal_entry'.tr() : null,
                         onAction: () => context.push('/accounting/journal/new'),
                       );
                     }
-                    return ListView.builder(
+                    return PagedListView(
+                      hasMore: ref.read(journalEntriesListProvider.notifier).hasMore,
+                      onLoadMore: ref.read(journalEntriesListProvider.notifier).loadMore,
                       itemCount: entries.length,
                       itemBuilder: (context, i) =>
                           _JournalEntryCard(entry: entries[i]),

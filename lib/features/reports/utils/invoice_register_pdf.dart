@@ -11,19 +11,19 @@ class InvoiceRegisterPdf {
   InvoiceRegisterPdf._();
 
   static Future<void> share(InvoiceRegisterModel data,
-      {required String langCode}) async {
-    final bytes = await _build(data, langCode: langCode);
+      {required String langCode, required String companyName}) async {
+    final bytes = await _build(data, langCode: langCode, companyName: companyName);
     await Printing.sharePdf(bytes: bytes, filename: _fileName(data));
   }
 
   static Future<void> print(InvoiceRegisterModel data,
-      {required String langCode}) async {
-    final bytes = await _build(data, langCode: langCode);
+      {required String langCode, required String companyName}) async {
+    final bytes = await _build(data, langCode: langCode, companyName: companyName);
     await Printing.layoutPdf(onLayout: (_) => bytes, name: _fileName(data));
   }
 
   static Future<Uint8List> _build(InvoiceRegisterModel data,
-      {required String langCode}) async {
+      {required String langCode, required String companyName}) async {
     final font = await PdfGoogleFonts.cairoRegular();
     final fontBold = await PdfGoogleFonts.cairoBold();
     final labels = _labelsFor(langCode);
@@ -40,7 +40,7 @@ class InvoiceRegisterPdf {
         margin: const pw.EdgeInsets.all(20),
         textDirection: dir,
         theme: pw.ThemeData.withFont(base: font, bold: fontBold),
-        header: (ctx) => _header(labels, fontBold),
+        header: (ctx) => _header(companyName, labels, fontBold),
         footer: (ctx) => _footer(ctx, labels, data, dateFmt, font),
         build: (ctx) => [
           _summaryCards(data, labels, numFmt),
@@ -55,7 +55,7 @@ class InvoiceRegisterPdf {
     return doc.save();
   }
 
-  static pw.Widget _header(Map<String, String> labels, pw.Font fontBold) {
+  static pw.Widget _header(String companyName, Map<String, String> labels, pw.Font fontBold) {
     return pw.Container(
       padding: const pw.EdgeInsets.only(bottom: 8),
       decoration: const pw.BoxDecoration(
@@ -63,7 +63,7 @@ class InvoiceRegisterPdf {
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
-          pw.Text('SI EXPORTER OS',
+          pw.Text(companyName,
               style: pw.TextStyle(
                   font: fontBold, fontSize: 18, color: PdfColors.blueGrey900),
               textAlign: pw.TextAlign.center),

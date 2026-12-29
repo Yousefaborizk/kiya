@@ -21,7 +21,7 @@ class InventoryService {
           .from(AppConstants.tableWarehouses)
           .select()
           .eq('is_active', true)
-          .order('name');
+          .order('name', ascending: true);
 
       debugPrint('GET WAREHOUSES: ${data.length} rows');
       return (data as List)
@@ -83,12 +83,13 @@ class InventoryService {
         );
       }
 
-      final data = await query.order('last_updated_at', ascending: false);
+      final data = await fetchAllRows((from, to) => query
+          .order('last_updated_at', ascending: false)
+          .order('id')
+          .range(from, to));
       debugPrint('GET STOCK: ${data.length} rows');
 
-      return (data as List)
-          .map((e) => InventoryStockModel.fromJson(e as Map<String, dynamic>))
-          .toList();
+      return data.map(InventoryStockModel.fromJson).toList();
     } catch (e) {
       debugPrint('GET STOCK ERROR: $e');
       rethrow;
@@ -116,6 +117,8 @@ class InventoryService {
     String? warehouseId,
     String? productId,
     String? transactionType,
+    required int from,
+    required int to,
   }) async {
     try {
       var query = _client.from(AppConstants.tableInventoryTransactions).select();
@@ -126,7 +129,10 @@ class InventoryService {
         query = query.eq('transaction_type', transactionType);
       }
 
-      final data = await query.order('created_at', ascending: false);
+      final data = await query
+          .order('created_at', ascending: false)
+          .order('id')
+          .range(from, to);
       debugPrint('GET TRANSACTIONS: ${data.length} rows');
 
       return (data as List)

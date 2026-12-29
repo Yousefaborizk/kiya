@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/access/app_access.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../features/products/providers/product_provider.dart';
+import '../../../providers/current_role_provider.dart';
 import '../../../widgets/empty_state_widget.dart';
 import '../../../widgets/shared/app_bar_actions.dart';
 import '../../../widgets/shared/app_shell.dart';
+import '../../../widgets/shared/paged_list_view.dart';
 import '../providers/inventory_provider.dart';
 import '../providers/warehouse_provider.dart';
 import '../widgets/transaction_card.dart';
@@ -17,6 +20,7 @@ class InventoryTransactionsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final canAdd = ref.watch(canProvider(AppAction.moveStock));
     final transactionsAsync = ref.watch(inventoryTransactionsListProvider);
     final warehousesAsync = ref.watch(warehousesListProvider);
     final productsAsync = ref.watch(allProductsProvider);
@@ -29,12 +33,7 @@ class InventoryTransactionsScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text('transactions'.tr()),
           automaticallyImplyLeading: false,
-          leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(context),   
-                )
-              : null,
+          leading: pageLeading(context),
           actions: [
             IconButton(
               icon: const Icon(Icons.refresh),
@@ -45,7 +44,7 @@ class InventoryTransactionsScreen extends ConsumerWidget {
             const AppBarActions(),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: !canAdd ? null : FloatingActionButton.extended(
           onPressed: () => context.push('/inventory/transactions/new'),
           icon: const Icon(Icons.add),
           label: Text('add_transaction'.tr()),
@@ -87,7 +86,7 @@ class InventoryTransactionsScreen extends ConsumerWidget {
                           icon: Icons.swap_horiz,
                           title: 'no_transactions'.tr(),
                           subtitle: 'no_transactions_subtitle'.tr(),
-                          actionLabel: 'add_transaction'.tr(),
+                          actionLabel: canAdd ? 'add_transaction'.tr() : null,
                           onAction: () =>
                               context.push('/inventory/transactions/new'),
                         );
@@ -102,7 +101,9 @@ class InventoryTransactionsScreen extends ConsumerWidget {
                           w.id: w.name,
                       };
 
-                      return ListView.builder(
+                      return PagedListView(
+                        hasMore: ref.read(inventoryTransactionsListProvider.notifier).hasMore,
+                        onLoadMore: ref.read(inventoryTransactionsListProvider.notifier).loadMore,
                         itemCount: transactions.length,
                         itemBuilder: (context, index) {
                           final tx = transactions[index];

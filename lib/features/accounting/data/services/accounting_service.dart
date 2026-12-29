@@ -15,7 +15,7 @@ class AccountingService {
   Future<List<AccountModel>> getAccounts({bool? isActive}) async {
     var query = _client.from('accounts').select();
     if (isActive != null) query = query.eq('is_active', isActive);
-    final data = await query.order('code');
+    final data = await query.order('code', ascending: true);
     return (data as List)
         .map((e) => AccountModel.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -73,8 +73,13 @@ class AccountingService {
     String? status,
     DateTime? fromDate,
     DateTime? toDate,
+    required int from,
+    required int to,
   }) async {
-    var query = _client.from('journal_entries').select();
+    // The lines are needed for the amount shown on each entry.
+    var query = _client
+        .from('journal_entries')
+        .select('*, journal_entry_lines(*, accounts(code, name))');
     if (status != null) query = query.eq('status', status);
     if (fromDate != null) {
       query =
@@ -86,7 +91,9 @@ class AccountingService {
     }
     final data = await query
         .order('entry_date', ascending: false)
-        .order('created_at', ascending: false);
+        .order('created_at', ascending: false)
+        .order('id')
+        .range(from, to);
     return (data as List)
         .map((e) => JournalEntryModel.fromJson(e as Map<String, dynamic>))
         .toList();

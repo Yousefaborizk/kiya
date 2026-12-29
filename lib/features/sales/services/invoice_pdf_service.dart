@@ -7,7 +7,11 @@ import 'package:intl/intl.dart';
 import '../models/invoice_model.dart';
 
 class InvoicePdfService {
-  static Future<void> generateAndPrint(InvoiceModel invoice) async {
+  static Future<void> generateAndPrint(
+    InvoiceModel invoice, {
+    required String companyName,
+    List<String> companyLines = const [],
+  }) async {
     // Cairo covers Arabic and Latin; the default PDF font has no Arabic at all.
     final font = await PdfGoogleFonts.cairoRegular();
     final fontBold = await PdfGoogleFonts.cairoBold();
@@ -35,7 +39,8 @@ class InvoicePdfService {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      'KIYA LIGHTING',
+                      companyName,
+                      textDirection: _directionOf(companyName),
                       style: pw.TextStyle(
                         fontSize: 24,
                         fontWeight: pw.FontWeight.bold,
@@ -43,10 +48,12 @@ class InvoicePdfService {
                       ),
                     ),
                     pw.SizedBox(height: 4),
-                    pw.Text(
-                      'Company Management System',
-                      style: pw.TextStyle(fontSize: 12),
-                    ),
+                    for (final line in companyLines)
+                      pw.Text(
+                        line,
+                        textDirection: _directionOf(line),
+                        style: const pw.TextStyle(fontSize: 11),
+                      ),
                   ],
                 ),
                 pw.Column(

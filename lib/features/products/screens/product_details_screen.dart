@@ -3,13 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/access/app_access.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../features/inventory/providers/inventory_provider.dart';
 import '../../../features/inventory/providers/warehouse_provider.dart';
+import '../../../providers/current_role_provider.dart';
 import '../../../utils/unit_translator.dart';
 import '../../../widgets/shared/app_shell.dart'; // 👈 ضفنا AppShell
 import '../providers/product_category_provider.dart';
 import '../providers/product_provider.dart';
+import '../widgets/product_images_card.dart';
 
 class ProductDetailsScreen extends ConsumerWidget {
   final String productId;
@@ -18,6 +21,7 @@ class ProductDetailsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final canEdit = ref.watch(canProvider(AppAction.editProducts));
     final productAsync = ref.watch(productByIdProvider(productId));
     final categoriesAsync = ref.watch(productCategoriesListProvider);
     final stockAsync = ref.watch(productStockProvider(productId));
@@ -35,7 +39,7 @@ class ProductDetailsScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text('product_details'.tr()),
           actions: [
-            IconButton(
+            if (canEdit) IconButton(
               icon: const Icon(Icons.edit),
               tooltip: 'edit'.tr(),
               onPressed: () => context.push('/products/$productId/edit'),
@@ -130,6 +134,9 @@ class ProductDetailsScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 16),
+
+                      ProductImagesCard(product: product),
                       const SizedBox(height: 16),
 
                       // ── Stock Info ──
@@ -294,7 +301,7 @@ class ProductDetailsScreen extends ConsumerWidget {
                       ],
 
                       // ── Actions ──
-                      ElevatedButton.icon(
+                      if (canEdit) ElevatedButton.icon(
                         onPressed: () =>
                             context.push('/products/$productId/edit'),
                         icon: const Icon(Icons.edit),

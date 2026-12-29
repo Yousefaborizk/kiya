@@ -207,7 +207,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                   icon: Icon(_showListMobile ? Icons.menu : Icons.arrow_back),
                   onPressed: () {
                     if (_showListMobile) {
-                      Scaffold.of(context).openDrawer();
+                      openAppDrawer(context);
                     } else {
                       setState(() => _showListMobile = true);
                     }

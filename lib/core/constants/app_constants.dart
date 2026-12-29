@@ -4,7 +4,7 @@ class AppConstants {
   // ============================================
   // APP INFO
   // ============================================
-  static const String appName = 'SI EXPORTER OS';
+  static const String appName = 'KIYA LIGHTING';
   static const String appVersion = '1.0.0';
 
   // ============================================

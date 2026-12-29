@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import '../../../widgets/shared/app_shell.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/employee_activity.dart';
@@ -11,7 +12,8 @@ class ActivityDashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: Text('activity_dashboard'.tr())),
+      appBar: AppBar(
+        leading: pageLeading(context),title: Text('activity_dashboard'.tr())),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

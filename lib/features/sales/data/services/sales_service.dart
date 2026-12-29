@@ -14,7 +14,12 @@ class SalesService {
   // ============================================
   // CUSTOMERS
   // ============================================
-  Future<List<CustomerModel>> getCustomers({String? search}) async {
+  /// All matching customers, or only rows [from] to [to] for a list that pages.
+  Future<List<CustomerModel>> getCustomers({
+    String? search,
+    int? from,
+    int? to,
+  }) async {
     var query = _client.from(AppConstants.tableCustomers).select();
     if (search != null && search.trim().isNotEmpty) {
       query = query.or(containsAnyFilter(
@@ -22,10 +27,13 @@ class SalesService {
         search,
       ));
     }
-    final data = await fetchAllRows((from, to) => query
+    Future<List<Map<String, dynamic>>> page(int from, int to) => query
         .order('created_at', ascending: false)
         .order('id')
-        .range(from, to));
+        .range(from, to);
+    final data = from != null && to != null
+        ? await page(from, to)
+        : await fetchAllRows(page);
     return data.map(CustomerModel.fromJson).toList();
   }
 
@@ -73,13 +81,32 @@ class SalesService {
   // ============================================
   // INVOICES
   // ============================================
-  Future<List<InvoiceModel>> getInvoices() async {
-    final data = await fetchAllRows((from, to) => _client
-        .from(AppConstants.tableInvoices)
-        .select('*, customers(name)')
+  Future<List<InvoiceModel>> getInvoices({
+    String? status,
+    String? search,
+    required int from,
+    required int to,
+  }) async {
+    var query =
+        _client.from(AppConstants.tableInvoices).select('*, customers(name)');
+    if (status != null) query = query.eq('status', status);
+    if (search != null && search.trim().isNotEmpty) {
+      // An invoice is looked for by its number or by its customer.
+      final customers = await _client
+          .from(AppConstants.tableCustomers)
+          .select('id')
+          .or(containsAnyFilter(['name'], search))
+          .limit(100);
+      final ids = customers.map((c) => c['id']).join(',');
+      query = query.or([
+        containsAnyFilter(['invoice_number'], search),
+        if (ids.isNotEmpty) 'customer_id.in.($ids)',
+      ].join(','));
+    }
+    final data = await query
         .order('created_at', ascending: false)
         .order('id')
-        .range(from, to));
+        .range(from, to);
     return data.map(InvoiceModel.fromJson).toList();
   }
 

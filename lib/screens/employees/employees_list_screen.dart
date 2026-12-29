@@ -3,15 +3,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/access/app_access.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/employee_provider.dart';
 import '../../providers/job_title_provider.dart';
 import '../../providers/service_providers.dart';
 import '../../widgets/employee_card.dart';
 import '../../widgets/employee_filter_bar.dart';
+import '../../providers/current_role_provider.dart';
 import '../../widgets/empty_state_widget.dart';
 import '../../widgets/shared/app_bar_actions.dart';
 import '../../widgets/shared/app_shell.dart';
+import '../../widgets/shared/paged_list_view.dart';
 
 class EmployeesListScreen extends ConsumerStatefulWidget {
   const EmployeesListScreen({super.key});
@@ -74,6 +77,7 @@ class _EmployeesListScreenState extends ConsumerState<EmployeesListScreen> {
   Widget build(BuildContext context) {
     context.locale;
 
+    final canAdd = ref.watch(canProvider(AppAction.manageEmployees));
     final employeesAsync = ref.watch(employeesListProvider);
     final jobTitlesAsync = ref.watch(jobTitlesListProvider);
     final theme = Theme.of(context);
@@ -102,12 +106,7 @@ class _EmployeesListScreenState extends ConsumerState<EmployeesListScreen> {
                 )
               : Text('employees'.tr()),
           automaticallyImplyLeading: false,
-          leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(context),   
-                )
-              : null,
+          leading: pageLeading(context),
           actions: [
             IconButton(
               icon: Icon(_showSearch ? Icons.close : Icons.search),
@@ -131,7 +130,7 @@ class _EmployeesListScreenState extends ConsumerState<EmployeesListScreen> {
             const AppBarActions(),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: !canAdd ? null : FloatingActionButton.extended(
           onPressed: () => context.push('/employees/new'),
           icon: const Icon(Icons.person_add),
           label: Text('add_employee'.tr()),
@@ -155,7 +154,7 @@ class _EmployeesListScreenState extends ConsumerState<EmployeesListScreen> {
                           icon: Icons.people_outline,
                           title: 'no_employees'.tr(),
                           subtitle: 'no_employees_subtitle'.tr(),
-                          actionLabel: 'add_employee'.tr(),
+                          actionLabel: canAdd ? 'add_employee'.tr() : null,
                           onAction: () => context.push('/employees/new'),
                         );
                       }
@@ -165,7 +164,9 @@ class _EmployeesListScreenState extends ConsumerState<EmployeesListScreen> {
                           t.id: t.name,
                       };
 
-                      return ListView.builder(
+                      return PagedListView(
+                        hasMore: ref.read(employeesListProvider.notifier).hasMore,
+                        onLoadMore: ref.read(employeesListProvider.notifier).loadMore,
                         itemCount: employees.length,
                         itemBuilder: (context, index) {
                           final employee = employees[index];
@@ -176,9 +177,9 @@ class _EmployeesListScreenState extends ConsumerState<EmployeesListScreen> {
                                 : null,
                             onTap: () =>
                                 context.push('/employees/${employee.id}'),
-                            onEdit: () =>
+                            onEdit: !canAdd ? null : () =>
                                 context.push('/employees/${employee.id}/edit'),
-                            onDelete: () =>
+                            onDelete: !canAdd ? null : () =>
                                 _confirmDelete(employee.id, employee.fullName),
                           );
                         },

@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/access/app_access.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../providers/current_role_provider.dart';
 import '../../../widgets/employee_form_fields.dart';
 import '../../../widgets/empty_state_widget.dart';
 import '../../../widgets/shared/app_bar_actions.dart';
@@ -17,6 +19,7 @@ class ChartOfAccountsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final canEdit = ref.watch(canProvider(AppAction.editJournal));
     final accountsAsync = ref.watch(accountsListProvider);
     final langCode = context.locale.languageCode;
 
@@ -26,12 +29,7 @@ class ChartOfAccountsScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text('chart_of_accounts'.tr()),
           automaticallyImplyLeading: false,
-          leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(context),   
-                )
-              : null,
+          leading: pageLeading(context),
           actions: [
             IconButton(
               icon: const Icon(Icons.receipt_long),
@@ -64,7 +62,7 @@ class ChartOfAccountsScreen extends ConsumerWidget {
             const AppBarActions(),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: !canEdit ? null : FloatingActionButton.extended(
           onPressed: () => _showAccountForm(context, ref),
           icon: const Icon(Icons.add),
           label: Text('add_account'.tr()),
@@ -76,7 +74,7 @@ class ChartOfAccountsScreen extends ConsumerWidget {
                 icon: Icons.account_balance_wallet_outlined,
                 title: 'no_accounts'.tr(),
                 subtitle: 'no_accounts_subtitle'.tr(),
-                actionLabel: 'add_account'.tr(),
+                actionLabel: canEdit ? 'add_account'.tr() : null,
                 onAction: () => _showAccountForm(context, ref),
               );
             }
@@ -88,6 +86,7 @@ class ChartOfAccountsScreen extends ConsumerWidget {
                         account: r,
                         allAccounts: accounts,
                         langCode: langCode,
+                        canEdit: canEdit,
                         onEdit: (acc) =>
                             _showAccountForm(context, ref, existing: acc),
                         onDelete: (acc) => _confirmDelete(context, ref, acc),
@@ -416,6 +415,7 @@ class _AccountTreeNode extends StatelessWidget {
   final AccountModel account;
   final List<AccountModel> allAccounts;
   final String langCode;
+  final bool canEdit;
   final void Function(AccountModel) onEdit;
   final void Function(AccountModel) onDelete;
 
@@ -423,6 +423,7 @@ class _AccountTreeNode extends StatelessWidget {
     required this.account,
     required this.allAccounts,
     required this.langCode,
+    required this.canEdit,
     required this.onEdit,
     required this.onDelete,
   });
@@ -490,7 +491,7 @@ class _AccountTreeNode extends StatelessWidget {
       ],
     );
 
-    final trailing = PopupMenuButton<String>(
+    final trailing = !canEdit ? null : PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert, size: 18),
       onSelected: (v) {
         if (v == 'edit') onEdit(account);
@@ -549,6 +550,7 @@ class _AccountTreeNode extends StatelessWidget {
                     account: c,
                     allAccounts: allAccounts,
                     langCode: langCode,
+                    canEdit: canEdit,
                     onEdit: onEdit,
                     onDelete: onDelete,
                   ))

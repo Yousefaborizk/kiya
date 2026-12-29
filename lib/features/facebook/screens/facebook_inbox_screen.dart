@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../widgets/shared/app_shell.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/facebook_models.dart';
@@ -22,6 +23,7 @@ class _FacebookInboxScreenState extends State<FacebookInboxScreen> {
       child: Scaffold(
         backgroundColor: const Color(0xFFF0F2F5),
         appBar: AppBar(
+        leading: pageLeading(context),
           backgroundColor: const Color(0xFF1877F2),
           title: const Text(
             'إدارة صفحة فيسبوك',

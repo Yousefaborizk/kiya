@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../../core/constants/app_constants.dart';
+import '../../../core/paging/paged_notifier.dart';
+
 import '../models/product_model.dart';
 import '../data/services/product_service.dart';
 
@@ -50,19 +50,27 @@ final productFilterProvider =
 // ============================================
 // Products List (مع الفلترة) — للاستخدام في شاشة المنتجات
 // ============================================
-final productsListProvider =
-    FutureProvider.autoDispose<List<ProductModel>>((ref) async {
-  final filter = ref.watch(productFilterProvider);
-  final service = ref.watch(productServiceProvider);
+class ProductsNotifier extends PagedNotifier<ProductModel> {
+  @override
+  bool get debounce => ref.read(productFilterProvider).search.isNotEmpty;
 
-  return service.getProducts(
-    categoryId: filter.categoryId,
-    isActive: filter.status == 'active'
-        ? true
-        : (filter.status == 'inactive' ? false : null),
-    search: filter.search.isEmpty ? null : filter.search,
-  );
-});
+  @override
+  Future<List<ProductModel>> Function(int, int) setup() {
+    final filter = ref.watch(productFilterProvider);
+    final service = ref.watch(productServiceProvider);
+    return (from, to) => service.getProducts(
+          categoryId: filter.categoryId,
+          isActive: filter.status == null ? null : filter.status == 'active',
+          search: filter.search,
+          from: from,
+          to: to,
+        );
+  }
+}
+
+final productsListProvider =
+    AsyncNotifierProvider.autoDispose<ProductsNotifier, List<ProductModel>>(
+        ProductsNotifier.new);
 
 // ============================================
 // 👇 كل المنتجات النشطة — بدون أي فلتر
