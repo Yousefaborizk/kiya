@@ -121,7 +121,7 @@ class _ConvertDialogState extends ConsumerState<_ConvertDialog> {
   final _formKey = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.lead.name);
   late final _phone = TextEditingController(text: widget.lead.phone);
-  final _email = TextEditingController();
+  late final _email = TextEditingController(text: widget.lead.email);
   late final _dealTitle = TextEditingController(text: widget.lead.name);
   final _dealValue = TextEditingController();
   String _currency = 'EGP';

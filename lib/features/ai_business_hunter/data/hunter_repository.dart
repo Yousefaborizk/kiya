@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -16,7 +14,8 @@ class HunterRepository {
     required List<String> products,
     required List<String> countries,
     String? notes,
-    String language = 'en', // ← إضافة اللغة
+    List<String> customerTypes = const [],
+    String language = 'en',
   }) async {
     final cleanIndustry = industry.trim();
     final cleanProducts = _cleanList(products);
@@ -42,67 +41,48 @@ class HunterRepository {
       );
     }
 
-    final jobId = await _invokeForJobId(
-      'hunter-search',
-      {
-        'industry': cleanIndustry,
-        'products': cleanProducts,
-        'target_countries': cleanCountries,
-        if (cleanNotes != null && cleanNotes.isNotEmpty) 'notes': cleanNotes,
-        'language': language, // ← تمرير اللغة للـ Edge Function
-      },
-    );
-
-    debugPrint('✅ hunter-search returned job_id=$jobId');
-
-    unawaited(_startExtract(jobId));
-    return jobId;
+    // The server does the rest by itself, even if the app is closed.
+    final data = await _invoke('hunter-search', {
+      'industry': cleanIndustry,
+      'products': cleanProducts,
+      'target_countries': cleanCountries,
+      if (cleanNotes != null && cleanNotes.isNotEmpty) 'notes': cleanNotes,
+      'customer_types': customerTypes,
+      'language': language,
+    });
+    return data['job_id'] as String;
   }
 
-  Future<void> _startExtract(String jobId) async {
-    try {
-      final res = await _supabase.functions.invoke(
-        'hunter-extract',
-        body: {'job_id': jobId},
-      );
-      final data = res.data;
-      if (data is Map && data['success'] == true) {
-        debugPrint('✅ hunter-extract started: ${data['status']}');
-      } else {
-        debugPrint('⚠️ hunter-extract unexpected response: $data');
-      }
-    } catch (e) {
-      debugPrint(
-          '⚠️ hunter-extract invocation failed (job continues via bg): $e');
-    }
-  }
+  /// The latest searches, newest first, updated live.
+  Stream<List<HunterJob>> watchJobs() => _supabase
+      .from('hunter_jobs')
+      .stream(primaryKey: ['id'])
+      .order('created_at', ascending: false)
+      .limit(50)
+      .map((rows) => rows.map(HunterJob.fromJson).toList(growable: false));
 
-  Stream<HunterJob> watchJob(String jobId) {
-    return _supabase
-        .from('hunter_jobs')
-        .stream(primaryKey: ['id'])
-        .eq('id', jobId)
-        .map((rows) {
-          if (rows.isEmpty) {
-            throw const HunterException('Job not found', code: 'NOT_FOUND');
-          }
-          return HunterJob.fromJson(rows.first);
-        });
-  }
+  Stream<List<HunterLead>> watchLeads(String jobId) => _supabase
+      .from('hunter_leads')
+      .stream(primaryKey: ['id'])
+      .eq('job_id', jobId)
+      .order('score', ascending: false)
+      .map((rows) => rows.map(HunterLead.fromJson).toList(growable: false));
 
-  Stream<List<HunterLead>> watchLeads(String jobId) {
-    return _supabase
-        .from('hunter_leads')
-        .stream(primaryKey: ['id'])
-        .eq('job_id', jobId)
-        .order('score', ascending: false)
-        .map((rows) =>
-            rows.map((e) => HunterLead.fromJson(e)).toList(growable: false));
-  }
+  /// Continues a search that failed, or analyses the companies it left out.
+  Future<void> retryJob(String jobId) =>
+      _invoke('hunter-extract', {'job_id': jobId});
 
-  Future<void> retryJob(String jobId) async {
-    await _invokeForJobId('hunter-extract', {'job_id': jobId});
-  }
+  /// Writes a new message. Without [language], the company's own is used.
+  Future<void> writeMessage(String leadId, {String? language}) =>
+      _invoke('hunter-draft', {
+        'lead_id': leadId,
+        if (language != null) 'language': language,
+      });
+
+  /// This month's searches for the whole company: jobs, searches, tokens.
+  Future<Map<String, dynamic>> usage() async =>
+      (await _supabase.rpc('hunter_usage') as Map?)?.cast<String, dynamic>() ??
+      const {};
 
   Future<void> updateLeadStatus(String leadId, String status) async {
     assert(
@@ -114,53 +94,29 @@ class HunterRepository {
         .update({'status': status}).eq('id', leadId);
   }
 
-  Future<String> _invokeForJobId(
-    String functionName,
-    Map<String, dynamic> body,
-  ) async {
+  Future<Map<String, dynamic>> _invoke(
+      String function, Map<String, dynamic> body) async {
     try {
-      final res = await _supabase.functions.invoke(functionName, body: body);
-      final data = res.data;
-
-      if (data is! Map) {
-        throw HunterException(
-          'Unexpected response from $functionName',
-          code: 'INVALID_RESPONSE',
-        );
+      final data =
+          (await _supabase.functions.invoke(function, body: body)).data;
+      if (data is Map && data['success'] == true) {
+        return data.cast<String, dynamic>();
       }
-
-      if (data['success'] != true) {
-        throw HunterException(
-          (data['error'] ?? 'Request failed').toString(),
-          code: 'SERVER_ERROR',
-          isRetryable: true,
-        );
-      }
-
-      final id = data['job_id'];
-      if (id is! String || id.isEmpty) {
-        throw const HunterException(
-          'Server did not return a job_id',
-          code: 'MISSING_JOB_ID',
-        );
-      }
-
-      return id;
+      throw HunterException('Unexpected response from $function');
     } on FunctionException catch (e) {
+      final details = e.details;
       throw HunterException(
         _extractFunctionError(e),
-        code: 'FUNCTION_ERROR',
+        code: details is Map ? details['code'] as String? : null,
         statusCode: e.status,
         isRetryable: e.status >= 500 || e.status == 429,
       );
     } on HunterException {
       rethrow;
     } catch (e) {
-      throw HunterException(
-        'Failed to start hunt: $e',
-        code: 'UNKNOWN',
-        isRetryable: true,
-      );
+      debugPrint('HUNTER ERROR: $e');
+      throw const HunterException('No connection',
+          code: 'offline', isRetryable: true);
     }
   }
 

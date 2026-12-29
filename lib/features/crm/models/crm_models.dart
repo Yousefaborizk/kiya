@@ -312,6 +312,7 @@ class CrmLead {
   final String id;
   final String name;
   final String? phone;
+  final String? email;
   final String? website;
   final String? country;
   final String? details;
@@ -324,6 +325,7 @@ class CrmLead {
     required this.id,
     required this.name,
     this.phone,
+    this.email,
     this.website,
     this.country,
     this.details,
@@ -336,6 +338,8 @@ class CrmLead {
         source: LeadSource.hunter,
         id: json['id'] as String,
         name: json['company_name'] as String? ?? '',
+        phone: json['whatsapp'] as String? ?? json['phone'] as String?,
+        email: json['email'] as String?,
         website: json['website'] as String?,
         country: json['country'] as String?,
         details: json['description'] as String?,

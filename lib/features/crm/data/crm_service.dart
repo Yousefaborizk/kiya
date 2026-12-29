@@ -195,7 +195,7 @@ class CrmService {
     final (table, columns, searchIn, order, convert) = switch (source) {
       LeadSource.hunter => (
           'hunter_leads',
-          'id,company_name,website,country,description,score,created_at,customer_id',
+          'id,company_name,website,country,description,score,created_at,customer_id,email,phone,whatsapp',
           ['company_name', 'website', 'country'],
           'score',
           CrmLead.fromHunter,

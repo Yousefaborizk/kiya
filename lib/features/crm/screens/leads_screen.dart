@@ -136,7 +136,8 @@ class _LeadList extends ConsumerWidget {
                 ? AppColors.warning
                 : AppColors.textSecondaryDark;
     final facts = [
-      if (lead.phone != null) lead.phone!,
+      if (lead.phone != null) '\u2066${lead.phone}\u2069',
+      if (lead.email != null) lead.email!,
       if (lead.country != null) lead.country!,
       if (lead.website != null) lead.website!,
       if (lead.lastActivity != null) formatDay(lead.lastActivity!),

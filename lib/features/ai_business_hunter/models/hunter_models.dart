@@ -18,6 +18,10 @@ class HunterJob {
   final int rawResultsCount;
   final int leadsCount;
   final String? providerUsed;
+  final List<String> customerTypes;
+  final int knownSkipped; // companies an earlier search already found
+  final String? stateCode; // why it waits, failed or is partial
+  final DateTime? nextRunAt;
   final DateTime? startedAt;
   final DateTime? completedAt;
   final DateTime createdAt;
@@ -37,6 +41,10 @@ class HunterJob {
     required this.rawResultsCount,
     required this.leadsCount,
     this.providerUsed,
+    this.customerTypes = const [],
+    this.knownSkipped = 0,
+    this.stateCode,
+    this.nextRunAt,
     this.startedAt,
     this.completedAt,
     required this.createdAt,
@@ -54,25 +62,13 @@ class HunterJob {
   bool get hasFailed => status == 'failed';
   bool get isTerminal => isCompleted || hasFailed;
 
-  /// Human-friendly stage label
-  String get stageLabel {
-    switch (status) {
-      case 'pending':
-        return 'Preparing';
-      case 'searching':
-        return 'Searching the web';
-      case 'scoring':
-        return 'Scoring leads';
-      case 'drafting':
-        return 'Writing outreach';
-      case 'completed':
-        return 'Completed';
-      case 'failed':
-        return 'Failed';
-      default:
-        return status;
-    }
-  }
+  /// It paused by itself and will go on without help.
+  bool get isWaiting => isActive && stateCode != null;
+
+  /// Translation key of what is happening now.
+  String get stageKey => status == 'searching' && progress >= 25
+      ? 'hunter_stage_reading'
+      : 'hunter_stage_$status';
 
   factory HunterJob.fromJson(Map<String, dynamic> json) {
     return HunterJob(
@@ -89,6 +85,10 @@ class HunterJob {
       rawResultsCount: (json['raw_results_count'] as num?)?.toInt() ?? 0,
       leadsCount: (json['leads_count'] as num?)?.toInt() ?? 0,
       providerUsed: json['provider_used'] as String?,
+      customerTypes: _asStringList(json['customer_types']),
+      knownSkipped: (json['known_skipped'] as num?)?.toInt() ?? 0,
+      stateCode: json['state_code'] as String?,
+      nextRunAt: _asDateTime(json['next_run_at']),
       startedAt: _asDateTime(json['started_at']),
       completedAt: _asDateTime(json['completed_at']),
       createdAt: _asDateTime(json['created_at']) ?? DateTime.now().toUtc(),
@@ -111,6 +111,11 @@ class HunterLead {
   final String? industry;
   final String? description;
   final String? contactUrl;
+  final String? email;
+  final String? phone;
+  final String? whatsapp;
+  final String? companyType;
+  final DateTime? scoredAt; // null: not analysed yet
   final String sourceUrl;
   final String? sourceTitle;
   final String? sourceSnippet;
@@ -133,6 +138,11 @@ class HunterLead {
     this.industry,
     this.description,
     this.contactUrl,
+    this.email,
+    this.phone,
+    this.whatsapp,
+    this.companyType,
+    this.scoredAt,
     required this.sourceUrl,
     this.sourceTitle,
     this.sourceSnippet,
@@ -150,7 +160,21 @@ class HunterLead {
   bool get hasMessage =>
       outreachMessage != null && outreachMessage!.trim().isNotEmpty;
 
+  bool get isScored => scoredAt != null;
+
   bool get isHighScore => score >= 60;
+
+  bool get isIgnored => status == 'ignored';
+
+  bool get hasContact => email != null || phone != null || whatsapp != null;
+
+  /// The number to open in WhatsApp: the one on the company's site, or its
+  /// phone when that is a mobile (landlines have no WhatsApp chat).
+  String? get whatsappNumber =>
+      whatsapp ?? (phone != null && _mobile.hasMatch(phone!) ? phone : null);
+
+  static final _mobile = RegExp(
+      r'^\+(201[0125]|9665|9715|9656|9655|9659|9743|9745|9746|9747|861)');
 
   String get scoreTier {
     if (score >= 80) return 'hot';
@@ -170,6 +194,11 @@ class HunterLead {
       industry: _asNullableString(json['industry']),
       description: _asNullableString(json['description']),
       contactUrl: _asNullableString(json['contact_url']),
+      email: _asNullableString(json['email']),
+      phone: _asNullableString(json['phone']),
+      whatsapp: _asNullableString(json['whatsapp']),
+      companyType: _asNullableString(json['company_type']),
+      scoredAt: _asDateTime(json['scored_at']),
       sourceUrl: json['source_url'] as String? ?? '',
       sourceTitle: _asNullableString(json['source_title']),
       sourceSnippet: _asNullableString(json['source_snippet']),
@@ -184,6 +213,31 @@ class HunterLead {
     );
   }
 }
+
+/// What the list of companies shows.
+enum LeadFilter {
+  all,
+  strong,
+  contact,
+  saved,
+  hidden;
+
+  bool accepts(HunterLead lead) => switch (this) {
+        hidden => lead.isIgnored,
+        _ when lead.isIgnored => false,
+        all => true,
+        strong => lead.isHighScore,
+        contact => lead.hasContact,
+        saved => lead.status == 'saved' || lead.status == 'contacted',
+      };
+}
+
+/// Splits what people type between commas: English, Arabic or Chinese ones.
+List<String> splitList(String text) => text
+    .split(RegExp(r'[,،，、;؛\n]'))
+    .map((e) => e.trim())
+    .where((e) => e.isNotEmpty)
+    .toList();
 
 // =====================================================
 // Helpers
