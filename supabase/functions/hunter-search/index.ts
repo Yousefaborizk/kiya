@@ -1,10 +1,10 @@
-// Starts a search. The work itself runs in the background; the app follows the job row.
+// Starts a search. hunter-extract does the work; the app follows the job row.
 import { handleCors, successResponse, errorResponse } from '../_shared/cors.ts';
 import { validateRequired, validateStringArray, validateOptionalString, toAppError } from '../_shared/core.ts';
 import { inBackground, requireEditor, serviceClient } from '../_shared/auth.ts';
-import { CUSTOMER_TYPES, runNext } from '../_shared/hunter_worker.ts';
 
 const MAX_ACTIVE = 3;
+const CUSTOMER_TYPES = ['importer', 'retailer', 'contractor', 'end_user'];
 
 Deno.serve(async (req) => {
   const cors = handleCors(req);
@@ -46,7 +46,12 @@ Deno.serve(async (req) => {
     }).select('id, status').single();
     if (error) return errorResponse(`Failed to create job: ${error.message}`, 500);
 
-    inBackground(runNext(db, job.id));
+    // If this call is lost, the database wakes the worker within a minute.
+    inBackground(fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/hunter-extract`, {
+      method: 'POST',
+      headers: { Authorization: req.headers.get('Authorization')!, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ job_id: job.id }),
+    }));
     return successResponse({ job_id: job.id, status: job.status });
   } catch (err) {
     const e = toAppError(err);

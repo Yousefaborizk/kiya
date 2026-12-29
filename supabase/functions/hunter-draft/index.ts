@@ -3,7 +3,7 @@ import { handleCors, successResponse, errorResponse } from '../_shared/cors.ts';
 import { validateRequired, validateOptionalString, toAppError } from '../_shared/core.ts';
 import { requireEditor, serviceClient } from '../_shared/auth.ts';
 import { AIUnavailableError } from '../_shared/ai_client.ts';
-import { newUsage, writeMessages } from '../_shared/hunter_worker.ts';
+import { newUsage, writeMessages } from '../_shared/hunter_messages.ts';
 
 Deno.serve(async (req) => {
   const cors = handleCors(req);

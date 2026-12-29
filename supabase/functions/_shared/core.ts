@@ -3,121 +3,6 @@
 // ============================================
 
 // ============================================
-// TYPES
-// ============================================
-
-export type JobStatus =
-  | 'pending'
-  | 'searching'
-  | 'scoring'
-  | 'drafting'
-  | 'completed'
-  | 'failed';
-
-export type LeadStatus = 'new' | 'saved' | 'ignored' | 'contacted';
-
-export interface HunterJob {
-  id: string;
-  user_id: string;
-  industry: string;
-  products: string[];
-  target_countries: string[];
-  notes: string | null;
-  status: JobStatus;
-  progress: number;
-  error_message: string | null;
-  queries_generated: string[];
-  raw_results_count: number;
-  leads_count: number;
-  provider_used: string | null;
-  started_at: string | null;
-  completed_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface HunterLead {
-  id: string;
-  job_id: string;
-  user_id: string;
-  company_name: string;
-  website: string | null;
-  country: string | null;
-  industry: string | null;
-  description: string | null;
-  contact_url: string | null;
-  source_url: string;
-  source_title: string | null;
-  source_snippet: string | null;
-  score: number;
-  score_breakdown: Record<string, number>;
-  score_reasons: string[];
-  outreach_message: string | null;
-  status: LeadStatus;
-  created_at: string;
-  updated_at: string;
-}
-
-// ============================================
-// LOGGER
-// ============================================
-
-export interface LogContext {
-  request_id?: string;
-  function?: string;
-  user_id?: string;
-  job_id?: string;
-  [key: string]: unknown;
-}
-
-export class Logger {
-  private context: LogContext;
-
-  constructor(context: LogContext = {}) {
-    this.context = {
-      request_id: crypto.randomUUID().slice(0, 8),
-      timestamp: new Date().toISOString(),
-      ...context,
-    };
-  }
-
-  private _log(level: string, message: string, extra?: Record<string, unknown>) {
-    const entry = {
-      level,
-      message,
-      ...this.context,
-      ...extra,
-      ts: new Date().toISOString(),
-    };
-    console.log(JSON.stringify(entry));
-  }
-
-  info(message: string, extra?: Record<string, unknown>) {
-    this._log('INFO', message, extra);
-  }
-
-  warn(message: string, extra?: Record<string, unknown>) {
-    this._log('WARN', message, extra);
-  }
-
-  error(message: string, extra?: Record<string, unknown>) {
-    this._log('ERROR', message, extra);
-  }
-
-  debug(message: string, extra?: Record<string, unknown>) {
-    this._log('DEBUG', message, extra);
-  }
-
-  child(extra: LogContext): Logger {
-    return new Logger({ ...this.context, ...extra });
-  }
-
-  get requestId(): string {
-    return this.context.request_id as string;
-  }
-}
-
-// ============================================
 // VALIDATION HELPERS
 // ============================================
 
@@ -218,36 +103,6 @@ export function safeJsonParse<T = unknown>(text: string): T {
 }
 
 // ============================================
-// TIMER
-// ============================================
-
-export class Timer {
-  private startTime: number;
-  private marks: Map<string, number> = new Map();
-
-  constructor() {
-    this.startTime = Date.now();
-  }
-
-  mark(name: string) {
-    this.marks.set(name, Date.now() - this.startTime);
-  }
-
-  elapsed(): number {
-    return Date.now() - this.startTime;
-  }
-
-  getMarks(): Record<string, number> {
-    return Object.fromEntries(this.marks);
-  }
-
-  reset() {
-    this.startTime = Date.now();
-    this.marks.clear();
-  }
-}
-
-// ============================================
 // UTILITIES
 // ============================================
 
@@ -255,43 +110,11 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function extractDomain(url: string): string | null {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '').toLowerCase();
-  } catch {
-    return null;
-  }
-}
-
 export function truncate(text: string, maxLen = 200): string {
   if (!text) return '';
   if (text.length <= maxLen) return text;
   return text.slice(0, maxLen) + '...';
 }
-
-export function normalizeCompanyName(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/\b(gmbh|ag|inc|ltd|llc|co|corp|corporation|company|group|holding|holdings)\b/g, '')
-    .replace(/[^\w\s]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-// ============================================
-// CONSTANTS
-// ============================================
-
-export const HUNTER_CONSTANTS = {
-  MAX_QUERIES: 8,
-  MIN_QUERY_LENGTH: 8,
-  MAX_QUERY_LENGTH: 200,
-  MAX_LEADS_PER_JOB: 50,
-  MAX_SCORE: 100,
-  MIN_SCORE: 0,
-  AI_TIMEOUT_MS: 30_000,
-  SEARCH_TIMEOUT_MS: 15_000,
-} as const;
 
 // ============================================
 // ERROR HANDLING

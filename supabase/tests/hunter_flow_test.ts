@@ -50,6 +50,7 @@ globalThis.fetch = async (input, init) => {
     if (url.pathname.startsWith('/rest/v1')) {
       return realFetch(REST + url.pathname.slice(8) + url.search, { method: req.method, headers: req.headers, body: req.body ? await req.text() : undefined });
     }
+    if (url.pathname.startsWith('/functions/v1/hunter-')) return handlers[url.pathname.slice(21)](req);
     const claims = JSON.parse(atob(req.headers.get('authorization')!.split('.')[1]));
     return Response.json({ id: claims.sub, aud: 'authenticated', email: 'x@example.test' });
   }
