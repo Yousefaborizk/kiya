@@ -4,7 +4,7 @@ import { AIUnavailableError, askJson, resetProviders, retryAfterSeconds } from '
 import { businessLanguage, countryCode, countryName } from '../functions/_shared/geo.ts';
 import { isPublicUrl, pickEmail, pickPhones, toInternational } from '../functions/_shared/site_contacts.ts';
 import { isJunk } from '../functions/_shared/web_search.ts';
-import { fallbackQueries, scoreFields } from '../functions/_shared/hunter_worker.ts';
+import { fallbackQueries, scoreFields, STRONG_SCORE } from '../functions/_shared/hunter_worker.ts';
 
 Deno.test('countries are understood in the three languages', () => {
   for (const [name, code] of Object.entries({
@@ -65,6 +65,8 @@ Deno.test('a score is the sum of its parts, and a directory is hidden', () => {
   assertEquals(f.country, 'مصر');
   assertEquals(f.score_reasons.length, 2);
   assertEquals(f.company_name, undefined); // one letter is not a name
+  // A competitor never reaches the strong score, however easy it is to reach.
+  assertEquals(scoreFields({ ...base, type: 'manufacturer', buyer: 5 }, lead, 'ar').score, STRONG_SCORE - 5);
   const junk = scoreFields({ ...base, type: 'not_a_company' }, lead, 'ar');
   assertEquals([junk.score, junk.status], [0, 'ignored']);
   assertEquals(scoreFields({ ...base, type: 'not_a_company' }, { ...lead, status: 'saved' }, 'ar').status, undefined);

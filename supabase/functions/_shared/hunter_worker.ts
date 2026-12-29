@@ -24,6 +24,8 @@ const SCORE_BATCH = 8;
 const DRAFT_BATCH = 3;
 const AUTO_DRAFTS = 6;
 export const STRONG_SCORE = 60;
+/** A maker or seller of the same products gets at most 5 of 25 for "buyer". */
+const COMPETITOR = 5;
 /** After this many tries, finish with what there is. */
 const GIVE_UP_AFTER = 4;
 
@@ -326,11 +328,13 @@ export function scoreFields(j: Judgement, lead: Row, appLanguage: string): Row {
     geo_fit: between(j.geo, 15),
     reachability: (lead.email ? 8 : 0) + (lead.phone || lead.whatsapp ? 8 : 0) + (lead.website ? 4 : 0),
   };
+  const sum = Object.values(breakdown).reduce((a, b) => a + b);
   const name = String(j.name ?? '').trim();
   const about = String(j.about ?? '').trim();
   const why = (Array.isArray(j.why) ? j.why : [j.why]).map((w) => String(w ?? '').trim()).filter(Boolean);
   return {
-    score: junk ? 0 : Object.values(breakdown).reduce((a, b) => a + b),
+    // Easy to reach and in the right country does not make a competitor a strong customer.
+    score: junk ? 0 : breakdown.company_type <= COMPETITOR ? Math.min(sum, STRONG_SCORE - 5) : sum,
     score_breakdown: breakdown,
     score_reasons: why.slice(0, 2).map((w) => w.slice(0, 160)),
     company_type: TYPES.includes(j.type) ? j.type : null,
@@ -353,10 +357,14 @@ async function score(run: Run) {
 
   const total = job.leads_count || leads.length;
   let left = leads.length;
+  const batches: Row[][] = [];
+  for (let i = 0; i < leads.length; i += SCORE_BATCH) batches.push(leads.slice(i, i + SCORE_BATCH));
+  const missed: Row[] = [];
   let lastError: Error | null = null;
-  for (let i = 0; i < leads.length; i += SCORE_BATCH) {
+  const firstRound = batches.length;
+  for (let i = 0; i < batches.length; i++) {
     timeLeft(run);
-    const batch: Row[] = leads.slice(i, i + SCORE_BATCH);
+    const batch = batches[i];
     const text = batch.map((l, n) =>
       `${n + 1}. ${truncate(l.company_name, 90)} | ${domainOf(l.website ?? '') ?? ''} | ${truncate(l.source_title ?? '', 90)} | ${truncate(`${l.description ?? ''} ${l.source_snippet ?? ''}`.trim(), 320)}`
     ).join('\n');
@@ -380,11 +388,16 @@ async function score(run: Run) {
         if (error) throw new Error(error.message);
         left--;
       }
+      // Models sometimes skip a few: ask for those once more now, not in another run.
+      if (i < firstRound) missed.push(...batch.filter((_, n) => !seen.has(n)));
       await run.save({ progress: 45 + Math.round(((total - left) / total) * 40), provider_used: answer.provider });
     } catch (err) {
       if (err instanceof AIUnavailableError) throw err;
       // One bad answer must not cost the other batches.
       lastError = err as Error;
+    }
+    if (i === firstRound - 1) {
+      for (let m = 0; m < missed.length; m += SCORE_BATCH) batches.push(missed.slice(m, m + SCORE_BATCH));
     }
   }
   // The companies that were left out get another run, but not for ever.

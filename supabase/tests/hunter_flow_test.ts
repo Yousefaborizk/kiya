@@ -183,7 +183,7 @@ test('a hunt cut off by the clock or a crash continues', async () => {
 test('companies the AI leaves out are asked again, then reported', async () => {
   const id = await start('four', { ai: 'partial' });
   assertEquals((await jobRow(id)).state_code, 'retrying');
-  // Two of each batch of eight per run: 12 companies need 4 runs.
+  // Two of each batch of eight, asked twice per run.
   for (let i = 0; i < 6 && (await jobRow(id)).status !== 'completed'; i++) {
     await patch(id, { next_run_at: null });
     await runNext(db, id);
