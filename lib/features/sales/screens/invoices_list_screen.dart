@@ -3,10 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/access/app_access.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../providers/current_role_provider.dart';
 import '../../../widgets/empty_state_widget.dart';
 import '../../../widgets/shared/app_bar_actions.dart';
 import '../../../widgets/shared/app_shell.dart';
+import '../../../widgets/shared/page_parts.dart';
+import '../../../widgets/shared/paged_list_view.dart';
 import '../models/invoice_model.dart';
 import '../providers/sales_provider.dart';
 
@@ -15,6 +20,7 @@ class InvoicesListScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final canAdd = ref.watch(canProvider(AppAction.createInvoices));
     final invoicesAsync = ref.watch(invoicesListProvider);
 
     return AppShell(
@@ -23,12 +29,7 @@ class InvoicesListScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text('invoices'.tr()),
           automaticallyImplyLeading: false,
-          leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(context),   
-                )
-              : null,
+          leading: pageLeading(context),
           actions: [
             IconButton(
               icon: const Icon(Icons.refresh),
@@ -38,35 +39,122 @@ class InvoicesListScreen extends ConsumerWidget {
             const AppBarActions(),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => context.push('/sales/new'),
-          icon: const Icon(Icons.add),
-          label: Text('add_invoice'.tr()),
-        ),
-        body: invoicesAsync.when(
-          data: (invoices) {
-            if (invoices.isEmpty) {
-              return EmptyStateWidget(
-                icon: Icons.receipt_long_outlined,
-                title: 'no_invoices'.tr(),
-                subtitle: 'no_invoices_subtitle'.tr(),
-                actionLabel: 'add_invoice'.tr(),
-                onAction: () => context.push('/sales/new'),
-              );
-            }
-            return ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: invoices.length,
-              itemBuilder: (context, index) {
-                final invoice = invoices[index];
-                return _InvoiceCard(invoice: invoice);
+        floatingActionButton: !canAdd
+            ? null
+            : FloatingActionButton.extended(
+                onPressed: () => context.push('/sales/new'),
+                icon: const Icon(Icons.add),
+                label: Text('add_invoice'.tr()),
+              ),
+        body: Column(
+          children: [
+            const _InvoiceFilterBar(),
+            Expanded(
+                child: invoicesAsync.when(
+              data: (invoices) {
+                final filter = ref.read(invoiceFilterProvider);
+                if (invoices.isEmpty &&
+                    (filter.status != null || filter.search.isNotEmpty)) {
+                  return EmptyStateWidget(
+                    icon: Icons.search_off,
+                    title: 'no_results'.tr(),
+                  );
+                }
+                if (invoices.isEmpty) {
+                  return EmptyStateWidget(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'no_invoices'.tr(),
+                    subtitle: 'no_invoices_subtitle'.tr(),
+                    actionLabel: canAdd ? 'add_invoice'.tr() : null,
+                    onAction: () => context.push('/sales/new'),
+                  );
+                }
+                return PagedListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+                  hasMore: ref.read(invoicesListProvider.notifier).hasMore,
+                  onLoadMore: ref.read(invoicesListProvider.notifier).loadMore,
+                  itemCount: invoices.length,
+                  itemBuilder: (context, index) {
+                    final invoice = invoices[index];
+                    return _InvoiceCard(invoice: invoice);
+                  },
+                );
               },
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) =>
-              Center(child: Text('error_label'.tr(args: [e.toString()]))),
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => ErrorState(
+                  error: e,
+                  onRetry: () => ref.invalidate(invoicesListProvider)),
+            )),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+class _InvoiceFilterBar extends ConsumerStatefulWidget {
+  const _InvoiceFilterBar();
+
+  @override
+  ConsumerState<_InvoiceFilterBar> createState() => _InvoiceFilterBarState();
+}
+
+class _InvoiceFilterBarState extends ConsumerState<_InvoiceFilterBar> {
+  late final _search =
+      TextEditingController(text: ref.read(invoiceFilterProvider).search);
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filter = ref.watch(invoiceFilterProvider);
+    void set(InvoiceFilter f) =>
+        ref.read(invoiceFilterProvider.notifier).state = f;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        children: [
+          TextField(
+            controller: _search,
+            decoration: InputDecoration(
+              hintText: 'search_invoice_hint'.tr(),
+              prefixIcon: const Icon(Icons.search),
+            ),
+            onChanged: (v) =>
+                set(InvoiceFilter(status: filter.status, search: v)),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final status in const [
+                  null,
+                  'issued',
+                  'partially_paid',
+                  'paid',
+                  'cancelled',
+                ])
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: ChoiceChip(
+                      label: Text(
+                          (status == null ? 'all' : 'status_$status').tr()),
+                      selected: filter.status == status,
+                      onSelected: (_) => set(
+                          InvoiceFilter(status: status, search: filter.search)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -132,7 +220,7 @@ class _InvoiceCard extends StatelessWidget {
           children: [
             if (invoice.customerName != null) Text(invoice.customerName!),
             Text(
-              '${invoice.total.toStringAsFixed(2)} EGP',
+              formatMoney(invoice.total),
               style: TextStyle(
                 color: isDark ? Colors.white : AppColors.primary,
                 fontWeight: FontWeight.bold,

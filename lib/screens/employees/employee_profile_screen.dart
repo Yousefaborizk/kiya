@@ -3,13 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/access/app_access.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/employee_salary_model.dart';
+import '../../providers/current_role_provider.dart';
 import '../../providers/employee_provider.dart';
 import '../../providers/job_title_provider.dart';
 import '../../providers/salary_provider.dart';
 import '../../providers/service_providers.dart';
 import '../../widgets/shared/app_shell.dart'; // 👈 ضفنا AppShell
+import 'employee_documents_screen.dart';
 
 class EmployeeProfileScreen extends ConsumerWidget {
   final String employeeId;
@@ -21,6 +24,8 @@ class EmployeeProfileScreen extends ConsumerWidget {
     final employeeAsync = ref.watch(employeeByIdProvider(employeeId));
     final currentSalaryAsync = ref.watch(currentSalaryProvider(employeeId));
     final jobTitlesAsync = ref.watch(jobTitlesListProvider);
+    final canManage = ref.watch(canProvider(AppAction.manageEmployees));
+    final canSeeSalary = ref.watch(canProvider(AppAction.viewSalaries));
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -31,11 +36,12 @@ class EmployeeProfileScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text('employee_profile'.tr()),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.edit),
-              tooltip: 'edit'.tr(),
-              onPressed: () => context.push('/employees/$employeeId/edit'),
-            ),
+            if (canManage)
+              IconButton(
+                icon: const Icon(Icons.edit),
+                tooltip: 'edit'.tr(),
+                onPressed: () => context.push('/employees/$employeeId/edit'),
+              ),
             IconButton(
               icon: const Icon(Icons.refresh),
               tooltip: 'refresh'.tr(),
@@ -83,7 +89,9 @@ class EmployeeProfileScreen extends ConsumerWidget {
                                       ? employee.fullName[0].toUpperCase()
                                       : '?',
                                   style: TextStyle(
-                                    color: isDark ? Colors.white : AppColors.primary,
+                                    color: isDark
+                                        ? Colors.white
+                                        : AppColors.primary,
                                     fontSize: 32,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -105,7 +113,8 @@ class EmployeeProfileScreen extends ConsumerWidget {
                                     Text(
                                       employee.employeeCode,
                                       style: TextStyle(
-                                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                        color: theme.colorScheme.onSurface
+                                            .withValues(alpha: 0.6),
                                       ),
                                     ),
                                     if (jobTitleName != null) ...[
@@ -128,47 +137,52 @@ class EmployeeProfileScreen extends ConsumerWidget {
                       const SizedBox(height: 16),
 
                       // ── Current salary ──────────────────────
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'current_salary'.tr(),
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
+                      if (canSeeSalary)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      'current_salary'.tr(),
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
-                                  ),
-                                  TextButton.icon(
-                                    onPressed: () => _showSalaryHistory(
-                                        context, ref, employeeId),
-                                    icon: const Icon(Icons.history, size: 18),
-                                    label: Text('salary_history'.tr()),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              currentSalaryAsync.when(
-                                data: (salary) => salary == null
-                                    ? Text(
-                                        'no_salary'.tr(),
-                                        style: TextStyle(
-                                          color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                                        ),
-                                      )
-                                    : _SalarySummary(salary: salary),
-                                loading: () => const LinearProgressIndicator(),
-                                error: (e, _) => Text('error'.tr(args: ['$e'])),
-                              ),
-                            ],
+                                    TextButton.icon(
+                                      onPressed: () => _showSalaryHistory(
+                                          context, ref, employeeId),
+                                      icon: const Icon(Icons.history, size: 18),
+                                      label: Text('salary_history'.tr()),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                currentSalaryAsync.when(
+                                  data: (salary) => salary == null
+                                      ? Text(
+                                          'no_salary'.tr(),
+                                          style: TextStyle(
+                                            color: theme.colorScheme.onSurface
+                                                .withValues(alpha: 0.6),
+                                          ),
+                                        )
+                                      : _SalarySummary(salary: salary),
+                                  loading: () =>
+                                      const LinearProgressIndicator(),
+                                  error: (e, _) =>
+                                      Text('error'.tr(args: ['$e'])),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
                       const SizedBox(height: 16),
 
                       // ── Details ─────────────────────────────
@@ -194,7 +208,8 @@ class EmployeeProfileScreen extends ConsumerWidget {
                               _InfoRow(
                                   label: 'email'.tr(), value: employee.email),
                               _InfoRow(
-                                  label: 'address'.tr(), value: employee.address),
+                                  label: 'address'.tr(),
+                                  value: employee.address),
                               _InfoRow(
                                 label: 'birth_date'.tr(),
                                 value: employee.birthDate != null
@@ -231,48 +246,9 @@ class EmployeeProfileScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 16),
 
-                      // ── Documents (placeholder) ─────────────
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'documents'.tr(),
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  TextButton.icon(
-                                    onPressed: () {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content:
-                                              Text('documents_coming_soon'.tr()),
-                                        ),
-                                      );
-                                    },
-                                    icon: const Icon(Icons.upload, size: 18),
-                                    label: Text('upload_document'.tr()),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'no_documents'.tr(),
-                                style: TextStyle(
-                                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      if (ref
+                          .watch(canProvider(AppAction.viewEmployeeDocuments)))
+                        EmployeeDocumentsCard(employeeId: employeeId),
                     ],
                   ),
                 ),
@@ -342,7 +318,10 @@ class EmployeeProfileScreen extends ConsumerWidget {
                                       : Icons.history,
                                   color: s.isCurrent
                                       ? AppColors.success
-                                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                                      : Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.5),
                                 ),
                                 title: Text(
                                   '${s.basicSalary.toStringAsFixed(2)} ${s.currency}',
@@ -397,14 +376,15 @@ class EmployeeProfileScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    _showAddSalaryDialog(context, ref, employeeId);
-                  },
-                  icon: const Icon(Icons.add),
-                  label: Text('add_new_salary'.tr()),
-                ),
+                if (ref.read(canProvider(AppAction.manageEmployees)))
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _showAddSalaryDialog(context, ref, employeeId);
+                    },
+                    icon: const Icon(Icons.add),
+                    label: Text('add_new_salary'.tr()),
+                  ),
               ],
             ),
           ),

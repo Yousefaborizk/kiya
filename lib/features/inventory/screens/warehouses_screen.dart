@@ -2,7 +2,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/access/app_access.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../providers/current_role_provider.dart';
 import '../../../widgets/empty_state_widget.dart';
 import '../../../widgets/shared/app_bar_actions.dart';
 import '../../../widgets/shared/app_shell.dart';
@@ -14,6 +16,7 @@ class WarehousesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final canEdit = ref.watch(canProvider(AppAction.editWarehouses));
     final warehousesAsync = ref.watch(warehousesListProvider);
 
     return AppShell(
@@ -22,12 +25,7 @@ class WarehousesScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text('warehouses_title'.tr()),
           automaticallyImplyLeading: false,
-          leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(context),   
-                )
-              : null,
+          leading: pageLeading(context),
           actions: [
             IconButton(
               icon: const Icon(Icons.refresh),
@@ -37,7 +35,7 @@ class WarehousesScreen extends ConsumerWidget {
             const AppBarActions(),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: !canEdit ? null : FloatingActionButton.extended(
           onPressed: () => _showWarehouseForm(context, ref),
           icon: const Icon(Icons.add),
           label: Text('add_warehouse'.tr()),
@@ -49,7 +47,7 @@ class WarehousesScreen extends ConsumerWidget {
                 icon: Icons.warehouse_outlined,
                 title: 'no_warehouses'.tr(),
                 subtitle: 'no_warehouses_subtitle'.tr(),
-                actionLabel: 'add_warehouse'.tr(),
+                actionLabel: canEdit ? 'add_warehouse'.tr() : null,
                 onAction: () => _showWarehouseForm(context, ref),
               );
             }
@@ -72,7 +70,7 @@ class WarehousesScreen extends ConsumerWidget {
                     subtitle: warehouse.location != null
                         ? Text(warehouse.location!)
                         : null,
-                    trailing: PopupMenuButton<String>(
+                    trailing: !canEdit ? null : PopupMenuButton<String>(
                       icon: const Icon(Icons.more_vert),
                       onSelected: (v) async {
                         if (v == 'edit') {

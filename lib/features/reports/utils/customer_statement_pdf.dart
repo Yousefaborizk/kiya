@@ -15,9 +15,9 @@ class CustomerStatementPdf {
   // ============================================
   static Future<void> share(
     CustomerStatementModel data, {
-    required String langCode,
+    required String langCode, required String companyName,
   }) async {
-    final bytes = await _build(data, langCode: langCode);
+    final bytes = await _build(data, langCode: langCode, companyName: companyName);
     await Printing.sharePdf(
       bytes: bytes,
       filename: _fileName(data),
@@ -26,9 +26,9 @@ class CustomerStatementPdf {
 
   static Future<void> print(
     CustomerStatementModel data, {
-    required String langCode,
+    required String langCode, required String companyName,
   }) async {
-    final bytes = await _build(data, langCode: langCode);
+    final bytes = await _build(data, langCode: langCode, companyName: companyName);
     await Printing.layoutPdf(
       onLayout: (_) => bytes,
       name: _fileName(data),
@@ -40,7 +40,7 @@ class CustomerStatementPdf {
   // ============================================
   static Future<Uint8List> _build(
     CustomerStatementModel data, {
-    required String langCode,
+    required String langCode, required String companyName,
   }) async {
     final font = await PdfGoogleFonts.cairoRegular();
     final fontBold = await PdfGoogleFonts.cairoBold();
@@ -61,7 +61,7 @@ class CustomerStatementPdf {
         margin: const pw.EdgeInsets.all(24),
         textDirection: dir,
         theme: pw.ThemeData.withFont(base: font, bold: fontBold),
-        header: (context) => _header(context, labels, fontBold),
+        header: (context) => _header(companyName, context, labels, fontBold),
         footer: (context) => _footer(context, labels, data, dateFmt, font),
         build: (context) => [
           _customerInfo(data, labels, dateFmt),
@@ -81,8 +81,7 @@ class CustomerStatementPdf {
   // ============================================
   // HEADER
   // ============================================
-  static pw.Widget _header(
-    pw.Context ctx,
+  static pw.Widget _header(String companyName, pw.Context ctx,
     Map<String, String> labels,
     pw.Font fontBold,
   ) {
@@ -95,7 +94,7 @@ class CustomerStatementPdf {
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
           pw.Text(
-            'SI EXPORTER OS',
+            companyName,
             style: pw.TextStyle(
               font: fontBold,
               fontSize: 18,

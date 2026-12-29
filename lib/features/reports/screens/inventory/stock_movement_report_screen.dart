@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../admin/providers/admin_providers.dart';
 import '../../../../features/inventory/models/warehouse_model.dart';
 import '../../../../features/inventory/providers/warehouse_provider.dart';
 import '../../../../utils/unit_translator.dart';
@@ -97,9 +98,11 @@ class _StockMovementReportScreenState
     try {
       final lang = context.locale.languageCode;
       if (share) {
-        await StockMovementPdf.share(data, langCode: lang);
+        await StockMovementPdf.share(data, langCode: lang,
+            companyName: ref.read(companyNameProvider));
       } else {
-        await StockMovementPdf.print(data, langCode: lang);
+        await StockMovementPdf.print(data, langCode: lang,
+            companyName: ref.read(companyNameProvider));
       }
     } catch (e) {
       if (mounted) {
@@ -130,12 +133,7 @@ class _StockMovementReportScreenState
         appBar: AppBar(
           title: Text('stock_movement'.tr()),
           automaticallyImplyLeading: false,
-          leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(context),   
-                )
-              : null,
+          leading: pageLeading(context),
           actions: [
             IconButton(
               icon: const Icon(Icons.sort),

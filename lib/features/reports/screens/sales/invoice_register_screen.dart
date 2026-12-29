@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../admin/providers/admin_providers.dart';
 import '../../../../widgets/shared/app_bar_actions.dart';
 import '../../../../widgets/shared/app_shell.dart';
 import '../../data/models/invoice_register_model.dart';
@@ -102,9 +103,11 @@ class _InvoiceRegisterScreenState extends ConsumerState<InvoiceRegisterScreen> {
     try {
       final lang = context.locale.languageCode;
       if (share) {
-        await InvoiceRegisterPdf.share(data, langCode: lang);
+        await InvoiceRegisterPdf.share(data, langCode: lang,
+            companyName: ref.read(companyNameProvider));
       } else {
-        await InvoiceRegisterPdf.print(data, langCode: lang);
+        await InvoiceRegisterPdf.print(data, langCode: lang,
+            companyName: ref.read(companyNameProvider));
       }
     } catch (e) {
       if (mounted) {
@@ -128,12 +131,7 @@ class _InvoiceRegisterScreenState extends ConsumerState<InvoiceRegisterScreen> {
         appBar: AppBar(
           title: Text('invoice_register'.tr()),
           automaticallyImplyLeading: false,
-          leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(context),   
-                )
-              : null,
+          leading: pageLeading(context),
           actions: [
             IconButton(
               icon: const Icon(Icons.sort),

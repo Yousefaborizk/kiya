@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/formatters.dart';
+import '../../admin/providers/admin_providers.dart';
 import '../../../features/inventory/models/warehouse_model.dart';
 import '../../../features/inventory/providers/warehouse_provider.dart';
 import '../../../features/products/models/product_model.dart';
@@ -380,6 +382,11 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
   @override
   Widget build(BuildContext context) {
     final customersAsync = ref.watch(allCustomersProvider);
+    final suggestedTax = parseAmount(ref
+                .watch(settingsProvider)
+                .valueOrNull?['tax_percentage'] ??
+            '') ??
+        0;
 
     return AppShell(
       currentRoute: '/sales',
@@ -512,6 +519,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
                                 SizedBox(
                                   width: 100,
                                   child: DropdownButtonFormField<String>(
+                                    key: ValueKey('tax-$_taxType'),
                                     initialValue: _taxType,
                                     decoration: const InputDecoration(),
                                     items: const [
@@ -523,6 +531,20 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
                                 ),
                               ],
                             ),
+                            if (suggestedTax > 0 && _taxCtrl.text == '0')
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: TextButton.icon(
+                                  icon: const Icon(Icons.percent, size: 16),
+                                  label: Text('tax_apply'.tr(args: [
+                                    formatNumber(suggestedTax),
+                                  ])),
+                                  onPressed: () => setState(() {
+                                    _taxType = 'percentage';
+                                    _taxCtrl.text = formatNumber(suggestedTax);
+                                  }),
+                                ),
+                              ),
                           ],
                         ),
                       ),

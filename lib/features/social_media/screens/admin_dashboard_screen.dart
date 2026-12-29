@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
+import '../../../widgets/shared/app_shell.dart';
 import '../../messaging/services/messaging_service.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -23,6 +24,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: pageLeading(context),
         title: Text('inbox_team_stats'.tr()),
         actions: [
           IconButton(

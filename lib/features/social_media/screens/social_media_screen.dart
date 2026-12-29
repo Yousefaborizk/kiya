@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import '../../../widgets/shared/app_shell.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart'; // ✅ تمت الإضافة
 
 import '../../../core/theme/app_theme.dart';
@@ -41,16 +42,14 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.backgroundLight,
       appBar: AppBar(
+        leading: pageLeading(context),
         title: Text('social_media'.tr()),
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
           tabAlignment: TabAlignment.start,
           indicatorColor: AppColors.secondary,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
           tabs: SocialPlatform.values
               .map(
                 (p) => Tab(

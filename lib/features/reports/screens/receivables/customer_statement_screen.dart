@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../admin/providers/admin_providers.dart';
 import '../../../sales/models/customer_model.dart';
 import '../../../../features/sales/providers/sales_provider.dart';
 import '../../../../widgets/shared/app_bar_actions.dart';
@@ -152,9 +153,11 @@ class _CustomerStatementScreenState
     try {
       final lang = context.locale.languageCode;
       if (share) {
-        await CustomerStatementPdf.share(data, langCode: lang);
+        await CustomerStatementPdf.share(data, langCode: lang,
+            companyName: ref.read(companyNameProvider));
       } else {
-        await CustomerStatementPdf.print(data, langCode: lang);
+        await CustomerStatementPdf.print(data, langCode: lang,
+            companyName: ref.read(companyNameProvider));
       }
     } catch (e) {
       if (mounted) {
@@ -182,12 +185,7 @@ class _CustomerStatementScreenState
         appBar: AppBar(
           title: Text('customer_statement'.tr()),
           automaticallyImplyLeading: false,
-          leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(context),   
-                )
-              : null,
+          leading: pageLeading(context),
           actions: [
             IconButton(
               icon: const Icon(Icons.date_range),

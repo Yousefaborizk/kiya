@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/postgrest_utils.dart';
+import '../../core/utils/storage_files.dart';
 import '../models/employee_model.dart';
 import '../models/employee_salary_model.dart';
 import '../models/job_title_model.dart';
@@ -18,7 +19,7 @@ class EmployeeService {
         .from(AppConstants.tableDepartments)
         .select('id, name')
         .eq('is_active', true)
-        .order('name');
+        .order('name', ascending: true);
     return List<Map<String, dynamic>>.from(data as List);
   }
 
@@ -31,7 +32,7 @@ class EmployeeService {
         .from(AppConstants.tableJobTitles)
         .select()
         .eq('is_active', true)
-        .order('name');
+        .order('name', ascending: true);
 
     debugPrint('GET JOB TITLES: ${data.length} rows');
     return (data as List)
@@ -65,6 +66,8 @@ class EmployeeService {
     String? jobTitleId,
     String? status,
     String? search,
+    required int from,
+    required int to,
   }) async {
     try {
       var query = _client.from(AppConstants.tableEmployees).select();
@@ -78,7 +81,10 @@ class EmployeeService {
         );
       }
 
-      final data = await query.order('created_at', ascending: false);
+      final data = await query
+          .order('created_at', ascending: false)
+          .order('id')
+          .range(from, to);
       debugPrint('GET EMPLOYEES: ${data.length} rows');
       return (data as List)
           .map((e) => EmployeeModel.fromJson(e as Map<String, dynamic>))
@@ -102,7 +108,6 @@ class EmployeeService {
   Future<EmployeeModel> createEmployee(EmployeeModel employee) async {
     try {
       final payload = employee.toJson();
-      debugPrint('INSERT PAYLOAD: $payload');
 
       final data = await _client
           .from(AppConstants.tableEmployees)
@@ -110,7 +115,6 @@ class EmployeeService {
           .select()
           .single();
 
-      debugPrint('INSERT SUCCESS: $data');
       return EmployeeModel.fromJson(data);
     } catch (e) {
       debugPrint('CREATE EMPLOYEE ERROR: $e');
@@ -185,41 +189,63 @@ class EmployeeService {
     return List<Map<String, dynamic>>.from(data as List);
   }
 
-  Future<String> uploadDocument({
+  static const maxDocumentBytes = 20 * 1024 * 1024;
+
+  /// Accepted file types, the same list as on the storage bucket.
+  static const documentTypes = {
+    'pdf': 'application/pdf',
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'png': 'image/png',
+    'webp': 'image/webp',
+    'doc': 'application/msword',
+    'docx':
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'xls': 'application/vnd.ms-excel',
+    'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  };
+
+  /// Stores the file in a private bucket. `file_url` holds its path there, and
+  /// [getDocumentLink] makes a short-lived link to read it.
+  Future<void> uploadDocument({
     required String employeeId,
-    required String filePath,
-    required List<int> bytes,
+    required Uint8List bytes,
     required String fileName,
     required String documentType,
     required String title,
     DateTime? expiryDate,
   }) async {
-    final storagePath = 'employees/$employeeId/$fileName';
-    await _client.storage
-        .from(AppConstants.bucketEmployeeDocs)
-        .uploadBinary(storagePath, Uint8List.fromList(bytes));
-
-    final fileUrl = _client.storage
-        .from(AppConstants.bucketEmployeeDocs)
-        .getPublicUrl(storagePath);
-
-    await _client.from(AppConstants.tableEmployeeDocuments).insert({
-      'employee_id': employeeId,
-      'document_type': documentType,
-      'title': title,
-      'file_url': fileUrl,
-      'file_size': bytes.length,
-      'expiry_date': expiryDate?.toIso8601String().split('T').first,
-      'uploaded_by': _client.auth.currentUser?.id,
-    });
-
-    return fileUrl;
+    final ext = extensionOf(fileName);
+    final path = '$employeeId/${DateTime.now().microsecondsSinceEpoch}.$ext';
+    final bucket = _client.storage.from(AppConstants.bucketEmployeeDocs);
+    await bucket.uploadBinary(path, bytes,
+        fileOptions: FileOptions(contentType: documentTypes[ext]));
+    try {
+      await _client.from(AppConstants.tableEmployeeDocuments).insert({
+        'employee_id': employeeId,
+        'document_type': documentType,
+        'title': title,
+        'file_url': path,
+        'file_size': bytes.length,
+        'expiry_date': expiryDate?.toIso8601String().split('T').first,
+        'uploaded_by': _client.auth.currentUser?.id,
+      });
+    } catch (_) {
+      // No row points at the file, so nobody could find it again.
+      await bucket.remove([path]);
+      rethrow;
+    }
   }
 
-  Future<void> deleteDocument(String documentId, String fileUrl) async {
+  Future<String> getDocumentLink(String path) => _client.storage
+      .from(AppConstants.bucketEmployeeDocs)
+      .createSignedUrl(path, 300);
+
+  Future<void> deleteDocument(String documentId, String path) async {
     await _client
         .from(AppConstants.tableEmployeeDocuments)
         .delete()
         .eq('id', documentId);
+    await _client.storage.from(AppConstants.bucketEmployeeDocs).remove([path]);
   }
 }

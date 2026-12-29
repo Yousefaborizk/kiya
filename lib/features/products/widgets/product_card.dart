@@ -41,6 +41,7 @@ class ProductCard extends StatelessWidget {
                     product.imageUrl!,
                     width: 64,
                     height: 64,
+                    cacheWidth: 192,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => _iconPlaceholder(isDark),
                   ),

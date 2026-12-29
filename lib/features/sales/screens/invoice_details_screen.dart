@@ -2,7 +2,10 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/access/app_access.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../providers/current_role_provider.dart';
+import '../../admin/providers/admin_providers.dart';
 import '../../../widgets/shared/app_shell.dart';
 import '../models/payment_model.dart';
 import '../providers/sales_provider.dart';
@@ -211,7 +214,24 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
   Future<void> _printInvoice() async {
     final invoice = ref.read(invoiceByIdProvider(widget.invoiceId)).valueOrNull;
     if (invoice != null) {
-      await InvoicePdfService.generateAndPrint(invoice);
+      Map<String, String> settings;
+      try {
+        settings = await ref.read(settingsProvider.future);
+      } catch (_) {
+        settings = const {};
+      }
+      if (!mounted) return;
+      String setting(String key) => settings[key]?.trim() ?? '';
+      await InvoicePdfService.generateAndPrint(
+        invoice,
+        companyName: ref.read(companyNameProvider),
+        companyLines: [
+          setting('company_address'),
+          setting('company_phone'),
+          if (setting('company_tax_number').isNotEmpty)
+            'Tax No: ${setting('company_tax_number')}',
+        ].where((l) => l.isNotEmpty).toList(),
+      );
     } else {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -223,6 +243,8 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canPay = ref.watch(canProvider(AppAction.recordPayments));
+    final canCancel = ref.watch(canProvider(AppAction.cancelInvoices));
     final invoiceAsync = ref.watch(invoiceByIdProvider(widget.invoiceId));
     final theme = Theme.of(context);
 
@@ -232,12 +254,7 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
         appBar: AppBar(
           title: Text('invoice_details'.tr()),
           automaticallyImplyLeading: false,
-          leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(context),   
-                )
-              : null,
+          leading: pageLeading(context),
           actions: [
             IconButton(
               icon: const Icon(Icons.print),
@@ -414,7 +431,7 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                  if (invoice.status != 'cancelled')
+                                  if (canPay && invoice.status != 'cancelled')
                                     TextButton.icon(
                                       onPressed: _showAddPaymentDialog,
                                       icon: const Icon(Icons.add, size: 18),
@@ -438,7 +455,8 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 16),
                         ),
                       ),
-                      if (invoice.status == 'issued' &&
+                      if (canCancel &&
+                          invoice.status == 'issued' &&
                           invoice.paidAmount <= 0) ...[
                         const SizedBox(height: 8),
                         OutlinedButton.icon(

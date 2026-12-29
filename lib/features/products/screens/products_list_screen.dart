@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/access/app_access.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../providers/current_role_provider.dart';
 import '../../../widgets/empty_state_widget.dart';
 import '../../../widgets/shared/app_bar_actions.dart';
 import '../../../widgets/shared/app_shell.dart';
+import '../../../widgets/shared/paged_list_view.dart';
 import '../providers/product_category_provider.dart';
 import '../providers/product_provider.dart';
 import '../widgets/product_card.dart';
@@ -70,6 +73,7 @@ class _ProductsListScreenState extends ConsumerState<ProductsListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canAdd = ref.watch(canProvider(AppAction.editProducts));
     final productsAsync = ref.watch(productsListProvider);
     final categoriesAsync = ref.watch(productCategoriesListProvider);
     final langCode = context.locale.languageCode;
@@ -98,12 +102,7 @@ class _ProductsListScreenState extends ConsumerState<ProductsListScreen> {
                 )
               : Text('products'.tr()),
           automaticallyImplyLeading: false,
-          leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(context),   
-                )
-              : null,
+          leading: pageLeading(context),
           actions: [
             IconButton(
               icon: Icon(_showSearch ? Icons.close : Icons.search),
@@ -127,7 +126,7 @@ class _ProductsListScreenState extends ConsumerState<ProductsListScreen> {
             const AppBarActions(),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: !canAdd ? null : FloatingActionButton.extended(
           onPressed: () => context.push('/products/new'),
           icon: const Icon(Icons.add),
           label: Text('add_product'.tr()),
@@ -151,7 +150,7 @@ class _ProductsListScreenState extends ConsumerState<ProductsListScreen> {
                           icon: Icons.inventory_2_outlined,
                           title: 'no_products'.tr(),
                           subtitle: 'no_products_subtitle'.tr(),
-                          actionLabel: 'add_product'.tr(),
+                          actionLabel: canAdd ? 'add_product'.tr() : null,
                           onAction: () => context.push('/products/new'),
                         );
                       }
@@ -161,7 +160,9 @@ class _ProductsListScreenState extends ConsumerState<ProductsListScreen> {
                           c.id: c.getLocalizedName(langCode),
                       };
 
-                      return ListView.builder(
+                      return PagedListView(
+                        hasMore: ref.read(productsListProvider.notifier).hasMore,
+                        onLoadMore: ref.read(productsListProvider.notifier).loadMore,
                         itemCount: products.length,
                         itemBuilder: (context, index) {
                           final product = products[index];
@@ -172,9 +173,9 @@ class _ProductsListScreenState extends ConsumerState<ProductsListScreen> {
                                 : null,
                             onTap: () =>
                                 context.push('/products/${product.id}'),
-                            onEdit: () =>
+                            onEdit: !canAdd ? null : () =>
                                 context.push('/products/${product.id}/edit'),
-                            onDelete: () =>
+                            onDelete: !canAdd ? null : () =>
                                 _confirmDelete(product.id, product.name),
                           );
                         },

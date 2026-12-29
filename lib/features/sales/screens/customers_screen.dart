@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/access/app_access.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../providers/current_role_provider.dart';
 import '../../../widgets/empty_state_widget.dart';
 import '../../../widgets/shared/app_bar_actions.dart';
 import '../../../widgets/shared/app_shell.dart';
+import '../../../widgets/shared/paged_list_view.dart';
 import '../models/customer_model.dart';
 import '../providers/sales_provider.dart';
 
@@ -29,6 +32,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canAdd = ref.watch(canProvider(AppAction.editCustomers));
     final customersAsync = ref.watch(customersListProvider);
     final theme = Theme.of(context);
 
@@ -56,12 +60,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                 )
               : Text('customers'.tr()),
           automaticallyImplyLeading: false,
-          leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(context),   
-                )
-              : null,
+          leading: pageLeading(context),
           actions: [
             IconButton(
               icon: Icon(_showSearch ? Icons.close : Icons.search),
@@ -85,7 +84,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
             const AppBarActions(),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: !canAdd ? null : FloatingActionButton.extended(
           onPressed: () => context.push('/sales/customers/new'),
           icon: const Icon(Icons.person_add),
           label: Text('add_customer'.tr()),
@@ -101,12 +100,14 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   icon: Icons.people_outline,
                   title: 'no_customers'.tr(),
                   subtitle: 'no_customers_subtitle'.tr(),
-                  actionLabel: 'add_customer'.tr(),
+                  actionLabel: canAdd ? 'add_customer'.tr() : null,
                   onAction: () => context.push('/sales/customers/new'),
                 );
               }
-              return ListView.builder(
-                padding: const EdgeInsets.all(16),
+              return PagedListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+                hasMore: ref.read(customersListProvider.notifier).hasMore,
+                onLoadMore: ref.read(customersListProvider.notifier).loadMore,
                 itemCount: customers.length,
                 itemBuilder: (context, index) {
                   final customer = customers[index];

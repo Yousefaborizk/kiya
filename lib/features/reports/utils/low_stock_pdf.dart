@@ -13,9 +13,9 @@ class LowStockPdf {
 
   static Future<void> share(
     LowStockModel data, {
-    required String langCode,
+    required String langCode, required String companyName,
   }) async {
-    final bytes = await _build(data, langCode: langCode);
+    final bytes = await _build(data, langCode: langCode, companyName: companyName);
     await Printing.sharePdf(
       bytes: bytes,
       filename: _fileName(data),
@@ -24,9 +24,9 @@ class LowStockPdf {
 
   static Future<void> print(
     LowStockModel data, {
-    required String langCode,
+    required String langCode, required String companyName,
   }) async {
-    final bytes = await _build(data, langCode: langCode);
+    final bytes = await _build(data, langCode: langCode, companyName: companyName);
     await Printing.layoutPdf(
       onLayout: (_) => bytes,
       name: _fileName(data),
@@ -35,7 +35,7 @@ class LowStockPdf {
 
   static Future<Uint8List> _build(
     LowStockModel data, {
-    required String langCode,
+    required String langCode, required String companyName,
   }) async {
     final font = await PdfGoogleFonts.cairoRegular();
     final fontBold = await PdfGoogleFonts.cairoBold();
@@ -54,7 +54,7 @@ class LowStockPdf {
         margin: const pw.EdgeInsets.all(20),
         textDirection: dir,
         theme: pw.ThemeData.withFont(base: font, bold: fontBold),
-        header: (ctx) => _header(labels, fontBold),
+        header: (ctx) => _header(companyName, labels, fontBold),
         footer: (ctx) => _footer(ctx, labels, data, dateFmt, font),
         build: (ctx) => [
           _summaryCards(data, labels, numFmt),
@@ -69,8 +69,7 @@ class LowStockPdf {
     return doc.save();
   }
 
-  static pw.Widget _header(
-    Map<String, String> labels,
+  static pw.Widget _header(String companyName, Map<String, String> labels,
     pw.Font fontBold,
   ) {
     return pw.Container(
@@ -82,7 +81,7 @@ class LowStockPdf {
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
           pw.Text(
-            'SI EXPORTER OS',
+            companyName,
             style: pw.TextStyle(
               font: fontBold,
               fontSize: 18,

@@ -2,7 +2,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/access/app_access.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../providers/current_role_provider.dart';
 import '../data/models/journal_entry_model.dart';
 import '../providers/accounting_provider.dart';
 
@@ -401,7 +403,7 @@ class _DetailsBody extends ConsumerWidget {
               const SizedBox(height: 16),
 
               // ── Actions ───────────────────────────
-              Wrap(
+              if (ref.watch(canProvider(AppAction.editJournal))) Wrap(
                 spacing: 12,
                 runSpacing: 12,
                 children: [

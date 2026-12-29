@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/paging/paged_notifier.dart';
+
 import '../models/inventory_stock_model.dart';
 import '../models/inventory_transaction_model.dart';
 import 'warehouse_provider.dart';
@@ -85,14 +87,21 @@ final transactionFilterProvider =
     StateProvider<TransactionFilter>((ref) => const TransactionFilter());
 
 // كل الحركات
-final inventoryTransactionsListProvider =
-    FutureProvider.autoDispose<List<InventoryTransactionModel>>((ref) async {
-  final filter = ref.watch(transactionFilterProvider);
-  final service = ref.watch(inventoryServiceProvider);
+class InventoryTransactionsNotifier extends PagedNotifier<InventoryTransactionModel> {
+  @override
+  Future<List<InventoryTransactionModel>> Function(int, int) setup() {
+    final filter = ref.watch(transactionFilterProvider);
+    final service = ref.watch(inventoryServiceProvider);
+    return (from, to) => service.getTransactions(
+          warehouseId: filter.warehouseId,
+          productId: filter.productId,
+          transactionType: filter.transactionType,
+          from: from,
+          to: to,
+        );
+  }
+}
 
-  return service.getTransactions(
-    warehouseId: filter.warehouseId,
-    productId: filter.productId,
-    transactionType: filter.transactionType,
-  );
-});
+final inventoryTransactionsListProvider =
+    AsyncNotifierProvider.autoDispose<InventoryTransactionsNotifier, List<InventoryTransactionModel>>(
+        InventoryTransactionsNotifier.new);

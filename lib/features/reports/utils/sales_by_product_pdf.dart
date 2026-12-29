@@ -12,9 +12,9 @@ class SalesByProductPdf {
 
   static Future<void> share(
     SalesByProductModel data, {
-    required String langCode,
+    required String langCode, required String companyName,
   }) async {
-    final bytes = await _build(data, langCode: langCode);
+    final bytes = await _build(data, langCode: langCode, companyName: companyName);
     await Printing.sharePdf(
       bytes: bytes,
       filename: _fileName(data),
@@ -23,9 +23,9 @@ class SalesByProductPdf {
 
   static Future<void> print(
     SalesByProductModel data, {
-    required String langCode,
+    required String langCode, required String companyName,
   }) async {
-    final bytes = await _build(data, langCode: langCode);
+    final bytes = await _build(data, langCode: langCode, companyName: companyName);
     await Printing.layoutPdf(
       onLayout: (_) => bytes,
       name: _fileName(data),
@@ -37,7 +37,7 @@ class SalesByProductPdf {
   // ============================================
   static Future<Uint8List> _build(
     SalesByProductModel data, {
-    required String langCode,
+    required String langCode, required String companyName,
   }) async {
     final font = await PdfGoogleFonts.cairoRegular();
     final fontBold = await PdfGoogleFonts.cairoBold();
@@ -56,7 +56,7 @@ class SalesByProductPdf {
         margin: const pw.EdgeInsets.all(20),
         textDirection: dir,
         theme: pw.ThemeData.withFont(base: font, bold: fontBold),
-        header: (ctx) => _header(labels, fontBold),
+        header: (ctx) => _header(companyName, labels, fontBold),
         footer: (ctx) => _footer(ctx, labels, data, dateFmt, font),
         build: (ctx) => [
           _periodInfo(data, labels, dateFmt),
@@ -76,8 +76,7 @@ class SalesByProductPdf {
   // ============================================
   // HEADER
   // ============================================
-  static pw.Widget _header(
-    Map<String, String> labels,
+  static pw.Widget _header(String companyName, Map<String, String> labels,
     pw.Font fontBold,
   ) {
     return pw.Container(
@@ -89,7 +88,7 @@ class SalesByProductPdf {
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
           pw.Text(
-            'SI EXPORTER OS',
+            companyName,
             style: pw.TextStyle(
               font: fontBold,
               fontSize: 18,

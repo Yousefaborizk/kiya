@@ -19,12 +19,7 @@ class ReportsHubScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text('reports'.tr()),
           automaticallyImplyLeading: false,
-          leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(context),   
-                )
-              : null,
+          leading: pageLeading(context),
           actions: const [AppBarActions()],
         ),
         body: SingleChildScrollView(

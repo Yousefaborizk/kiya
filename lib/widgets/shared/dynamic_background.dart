@@ -1,10 +1,10 @@
 // ═══════════════════════════════════════════════════════════
 // lib/widgets/shared/dynamic_background.dart
 // ═══════════════════════════════════════════════════════════
+import 'dart:async';
 import 'dart:math';
-import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
+import 'package:flutter/material.dart';
 
 /// خلفية متحركة:
 /// - أزرق غامق رايق (في الدارك) / أزرق فاتح ناعم (في اللايت)
@@ -21,8 +21,15 @@ class DynamicBackground extends StatefulWidget {
 }
 
 class _DynamicBackgroundState extends State<DynamicBackground>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+    with WidgetsBindingObserver {
+  // The movement is slow, so 12 frames a second look the same as 60 and leave
+  // the rest of the time to the screen itself.
+  static const _frame = Duration(milliseconds: 83);
+  static const _loop = Duration(seconds: 20);
+
+  final ValueNotifier<double> _progress = ValueNotifier(0);
+  final Stopwatch _clock = Stopwatch();
+  Timer? _timer;
   final List<_Star> _stars = [];
   final Random _rand = Random();
 
@@ -30,10 +37,7 @@ class _DynamicBackgroundState extends State<DynamicBackground>
   void initState() {
     super.initState();
 
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 20),
-    )..repeat();
+    WidgetsBinding.instance.addObserver(this);
 
     for (int i = 0; i < 60; i++) {
       _stars.add(_Star(
@@ -47,8 +51,35 @@ class _DynamicBackgroundState extends State<DynamicBackground>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _run();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) =>
+      _run(visible: state == AppLifecycleState.resumed);
+
+  void _run({bool visible = true}) {
+    _timer?.cancel();
+    _timer = null;
+    // Stands still in the background and for people who turned animations off.
+    if (!visible || MediaQuery.disableAnimationsOf(context)) {
+      _clock.stop();
+      return;
+    }
+    _clock.start();
+    _timer = Timer.periodic(_frame, (_) {
+      _progress.value = (_clock.elapsedMilliseconds % _loop.inMilliseconds) /
+          _loop.inMilliseconds;
+    });
+  }
+
+  @override
   void dispose() {
-    _controller.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    _progress.dispose();
     super.dispose();
   }
 
@@ -67,38 +98,43 @@ class _DynamicBackgroundState extends State<DynamicBackground>
             Color(0xFFF0F4F8),
           ];
 
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: gradientColors,
-            ),
-          ),
-          child: CustomPaint(
-            painter: _GridBackgroundPainter(
-              progress: _controller.value,
-              isDark: isDark,
-              stars: _stars,
-            ),
-            child: Theme(
-              data: baseTheme.copyWith(
-                scaffoldBackgroundColor: Colors.transparent,
-                appBarTheme: baseTheme.appBarTheme.copyWith(
-                  backgroundColor: Colors.transparent,
-                  elevation: 0,
-                  scrolledUnderElevation: 0,
-                  shadowColor: Colors.transparent,
-                ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Its own layer, so a new frame here never redraws the screen above it.
+        RepaintBoundary(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: gradientColors,
               ),
-              child: widget.child,
+            ),
+            child: CustomPaint(
+              painter: _GridBackgroundPainter(
+                progress: _progress,
+                isDark: isDark,
+                stars: _stars,
+              ),
             ),
           ),
-        );
-      },
+        ),
+        RepaintBoundary(
+          child: Theme(
+            data: baseTheme.copyWith(
+              scaffoldBackgroundColor: Colors.transparent,
+              appBarTheme: baseTheme.appBarTheme.copyWith(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                shadowColor: Colors.transparent,
+              ),
+            ),
+            child: widget.child,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -107,18 +143,20 @@ class _DynamicBackgroundState extends State<DynamicBackground>
 // Painter — شبكة + نبض + وميض + نجوم
 // ═══════════════════════════════════════════════════════════
 class _GridBackgroundPainter extends CustomPainter {
-  final double progress;
+  final ValueNotifier<double> _progress;
   final bool isDark;
   final List<_Star> stars;
 
   _GridBackgroundPainter({
-    required this.progress,
+    required ValueNotifier<double> progress,
     required this.isDark,
     required this.stars,
-  });
+  })  : _progress = progress,
+        super(repaint: progress);
 
   @override
   void paint(Canvas canvas, Size size) {
+    final progress = _progress.value;
     // ── 1) الوميض الكبير (نبض لوني أزرق) ───────────────
     final glowT = (sin(progress * 2 * pi) + 1) / 2;
     // في الدارك: أزرق سماوي بيلمع / في اللايت: أزرق ناعم
@@ -211,7 +249,7 @@ class _GridBackgroundPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GridBackgroundPainter old) =>
-      old.progress != progress || old.isDark != isDark;
+      old._progress != _progress || old.isDark != isDark;
 }
 
 class _Star {

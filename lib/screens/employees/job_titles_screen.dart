@@ -2,7 +2,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/access/app_access.dart';
 import '../../core/theme/app_theme.dart';
+import '../../providers/current_role_provider.dart';
 import '../../data/models/job_title_model.dart';
 import '../../providers/job_title_provider.dart';
 import '../../providers/service_providers.dart';
@@ -15,6 +17,7 @@ class JobTitlesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final canEdit = ref.watch(canProvider(AppAction.manageOrganization));
     final langCode = context.locale.languageCode;
     final titlesAsync = ref.watch(jobTitlesListProvider);
     final theme = Theme.of(context);
@@ -26,12 +29,7 @@ class JobTitlesScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text('job_titles_title'.tr()),
           automaticallyImplyLeading: false,
-          leading: MediaQuery.of(context).size.width < 900
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  onPressed: () => openAppDrawer(context),   
-                )
-              : null,
+          leading: pageLeading(context),
           actions: [
             IconButton(
               icon: const Icon(Icons.refresh),
@@ -41,7 +39,7 @@ class JobTitlesScreen extends ConsumerWidget {
             const AppBarActions(),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: !canEdit ? null : FloatingActionButton.extended(
           onPressed: () => _showFormDialog(context, ref),
           icon: const Icon(Icons.add),
           label: Text('add_job_title_btn'.tr()),
@@ -53,7 +51,7 @@ class JobTitlesScreen extends ConsumerWidget {
                 icon: Icons.work_outline,
                 title: 'no_job_titles'.tr(),
                 subtitle: 'no_job_titles_subtitle'.tr(),
-                actionLabel: 'add_job_title_btn'.tr(),
+                actionLabel: canEdit ? 'add_job_title_btn'.tr() : null,
                 onAction: () => _showFormDialog(context, ref),
               );
             }
@@ -76,7 +74,7 @@ class JobTitlesScreen extends ConsumerWidget {
                     subtitle: title.description != null
                         ? Text(title.description!)
                         : null,
-                    trailing: PopupMenuButton<String>(
+                    trailing: !canEdit ? null : PopupMenuButton<String>(
                       icon: const Icon(Icons.more_vert),
                       onSelected: (v) async {
                         if (v == 'edit') {
