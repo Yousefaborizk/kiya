@@ -4,19 +4,13 @@ ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 
-# مكتبات النظام المطلوبة
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
-    libpq-dev \
-    && rm -rf /var/lib/apt/lists/*
-
-# ننسخ requirements من whatsapp-server/
 COPY whatsapp-server/requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
-# ننسخ باقي كود whatsapp-server/
 COPY whatsapp-server/ .
+
+RUN useradd --system --no-create-home gateway
+USER gateway
 
 EXPOSE 8080
 

@@ -1,391 +1,270 @@
-import os
+"""WhatsApp and Facebook gateway for KIYA.
+
+/webhook accepts only requests signed by Meta. Every other endpoint, except the
+health check, needs the Supabase login of a team member who has a role.
+"""
+import hmac
 import json
-import httpx
+import logging
+import re
+import time
+import uuid
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request, Query
-from fastapi.responses import PlainTextResponse
+
+import httpx
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from supabase import create_client, Client
+from fastapi.responses import JSONResponse, PlainTextResponse
+from pydantic import BaseModel, Field
 
-# ── تحميل المتغيرات من .env ──
-load_dotenv()
+import config
+from meta import Meta, MetaError, fb_kind, wa_kind
+from store import Store, StoreError
+from webhook import Webhook, extension, signature_ok
 
-# ── إعداد السيرفر ──
-app = FastAPI(title="SI Exporter Server (WhatsApp & Facebook)")
+logging.basicConfig(level=logging.INFO)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+log = logging.getLogger("gateway")
 
-# ✅ إعداد CORS (ضروري جداً عشان Flutter Web على Chrome يقدر يتصل)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if not config.APP_SECRETS:
+        log.error("META_APP_SECRET is missing: incoming messages will be refused")
+    transport = getattr(app.state, "transport", None)  # set by the tests
+    async with httpx.AsyncClient(timeout=30, transport=transport, follow_redirects=False) as http:
+        app.state.store, app.state.meta = Store(http), Meta(http)
+        app.state.webhook = Webhook(app.state.store, app.state.meta)
+        yield
+        await app.state.webhook.drain()
+
+
+app = FastAPI(title="KIYA gateway", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    CORSMiddleware, allow_origins=config.ALLOWED_ORIGINS, allow_origin_regex=config.ALLOWED_ORIGIN_REGEX,
+    allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"],
 )
 
-# ── إعداد Supabase (بمفتاح Service Role) ──
-supabase: Client = create_client(
-    os.getenv("SUPABASE_URL"),
-    os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-)
 
-# ── إعدادات Meta ──
-WA_API_VERSION = os.getenv("WHATSAPP_API_VERSION", "v20.0")
-WA_TOKEN = os.getenv("WHATSAPP_ACCESS_TOKEN")
-WA_PHONE_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID")
-
-FB_PAGE_ID = os.getenv("FACEBOOK_PAGE_ID")
-FB_TOKEN = os.getenv("FACEBOOK_PAGE_ACCESS_TOKEN")
-
-VERIFY_TOKEN = os.getenv("META_VERIFY_TOKEN")
+@app.exception_handler(MetaError)
+async def on_meta_error(_, e: MetaError):
+    log.error("%s", e)
+    return _error(502, e.user_message)
 
 
-# ══════════════════════════════════════════════════════════
-# Helpers — جلب org_id للـ Multi-Tenant
-# ══════════════════════════════════════════════════════════
-async def get_org_id_for_whatsapp() -> str | None:
-    if WA_PHONE_ID:
-        try:
-            res = supabase.table("whatsapp_installations").select("org_id").eq("phone_number_id", WA_PHONE_ID).limit(1).execute()
-            if res.data and res.data[0].get("org_id"): return res.data[0]["org_id"]
-        except: pass
+@app.exception_handler(StoreError)
+async def on_store_error(_, e: StoreError):
+    log.error("Database: %s", e)
+    return _error(503, "قاعدة البيانات مش متاحة دلوقتي. جرب تاني.")
+
+
+@app.exception_handler(httpx.HTTPError)
+async def on_network_error(_, e: httpx.HTTPError):
+    log.error("Network: %s", type(e).__name__)
+    return _error(504, "الاتصال اتأخر. اتأكد من المحادثة قبل ما تبعت تاني.")
+
+
+def _error(status: int, message: str):
+    return JSONResponse({"success": False, "detail": message}, status_code=status)
+
+
+# ── Who is calling ─────────────────────────────────────────────────────────
+class Caller(BaseModel):
+    id: str
+    orgs: list[str]
+    can_write: bool
+
+
+async def caller(request: Request) -> Caller:
+    scheme, _, token = (request.headers.get("authorization") or "").partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise HTTPException(401, "لازم تسجل دخول الأول.")
+    store: Store = request.app.state.store
+    user = await store.user_id(token.strip())
+    if not user:
+        raise HTTPException(401, "الجلسة انتهت. سجل دخول تاني.")
+    who = await store.rpc("gateway_authorize", p_user=user)
+    if not who.get("allowed"):
+        raise HTTPException(403, "حسابك مالوش صلاحية على المحادثات.")
+    return Caller(id=user, orgs=who["orgs"], can_write=who["can_write"])
+
+
+_recent: dict[str, deque] = defaultdict(deque)
+
+
+async def writer(who: Caller = Depends(caller)) -> Caller:
+    if not who.can_write:
+        raise HTTPException(403, "حسابك للعرض بس.")
+    times, now = _recent[who.id], time.monotonic()
+    while times and now - times[0] > 60:
+        times.popleft()
+    if len(times) >= config.SENDS_PER_MINUTE:
+        raise HTTPException(429, "بعت رسايل كتير في وقت قصير. استنى دقيقة.")
+    times.append(now)
+    return who
+
+
+async def _conversation(store: Store, who: Caller, channel: str, contact: str | None, conversation_id: str | None) -> dict:
+    """Only an existing chat of the caller's company can be answered, never any number."""
+    if not contact and not conversation_id:
+        raise HTTPException(422, "المحادثة مش محددة.")
+    c = await store.rpc("gateway_authorize", p_user=who.id, p_channel=channel, p_contact=contact, p_conversation=conversation_id)
+    if not c.get("conversation_id"):
+        raise HTTPException(404, "المحادثة مش موجودة.")
+    if c.get("locked"):
+        raise HTTPException(409, "المحادثة مع موظف تاني.")
+    return c
+
+
+def _wa_contact(c: dict) -> dict:
+    # A contact who hides their number has only a WhatsApp user id.
+    return {"to": c["contact"]} if re.fullmatch(r"\+?\d{6,20}", c["contact"] or "") else {"recipient": c.get("wa_user_id") or c["contact"]}
+
+
+async def _saved(store: Store, who: Caller, channel: str, c: dict, message_id: str, text: str, **extra) -> dict:
+    """The message has already gone out, so a failed save must not look like a failed send."""
+    account = config.WA_PHONE_ID if channel == "whatsapp" else config.FB_PAGE_ID
     try:
-        res = supabase.table("whatsapp_conversations").select("org_id").not_.is_("org_id", "null").limit(1).execute()
-        if res.data and res.data[0].get("org_id"): return res.data[0]["org_id"]
-    except: pass
-    try:
-        res = supabase.table("organizations").select("id").limit(1).execute()
-        if res.data: return res.data[0]["id"]
-    except: pass
-    return None
+        await store.save_message(channel, account, c["contact"], message_id, True, text, sender=who.id, **extra)
+        return {"success": True, "saved": True}
+    except (StoreError, httpx.HTTPError) as e:
+        log.error("Sent but not saved: %s", e)
+        return {"success": True, "saved": False}
 
 
-async def get_org_id_for_facebook() -> str | None:
-    if FB_PAGE_ID:
-        try:
-            res = supabase.table("facebook_installations").select("org_id").eq("page_id", FB_PAGE_ID).limit(1).execute()
-            if res.data and res.data[0].get("org_id"): return res.data[0]["org_id"]
-        except: pass
-    try:
-        res = supabase.table("facebook_conversations").select("org_id").not_.is_("org_id", "null").limit(1).execute()
-        if res.data and res.data[0].get("org_id"): return res.data[0]["org_id"]
-    except: pass
-    try:
-        res = supabase.table("organizations").select("id").limit(1).execute()
-        if res.data: return res.data[0]["id"]
-    except: pass
-    return None
-
-
-# ✅ دالة بتجيب اسم العميل الحقيقي من فيسبوك (عشان بدل "عميل فيسبوك")
-async def get_fb_user_name(psid: str) -> str:
-    if not FB_TOKEN: return "عميل فيسبوك"
-    url = f"https://graph.facebook.com/{WA_API_VERSION}/{psid}"
-    params = {"fields": "name,first_name,last_name", "access_token": FB_TOKEN}
-    try:
-        async with httpx.AsyncClient() as client:
-            res = await client.get(url, params=params)
-            if res.status_code == 200:
-                data = res.json()
-                return data.get("name", "عميل فيسبوك")
-    except Exception as e:
-        print(f"⚠️ Failed to fetch FB name for {psid}: {e}")
-    return "عميل فيسبوك"
-
-
-# ══════════════════════════════════════════════════════════
-# 1. Webhook Verification (GET)
-# ══════════════════════════════════════════════════════════
+# ── Meta webhook ───────────────────────────────────────────────────────────
 @app.get("/webhook")
 async def verify_webhook(
-    hub_mode: str = Query(None, alias="hub.mode"),
-    hub_challenge: str = Query(None, alias="hub.challenge"),
-    hub_verify_token: str = Query(None, alias="hub.verify_token"),
+    mode: str = Query("", alias="hub.mode"), challenge: str = Query("", alias="hub.challenge"),
+    token: str = Query("", alias="hub.verify_token"),
 ):
-    if hub_mode == "subscribe" and hub_verify_token == VERIFY_TOKEN:
-        print("✅ Webhook verified successfully!")
-        return PlainTextResponse(content=hub_challenge, status_code=200)
-    print("❌ Webhook verification failed!")
-    raise HTTPException(status_code=403, detail="Verification failed")
+    if config.VERIFY_TOKEN and mode == "subscribe" and hmac.compare_digest(token.encode(), config.VERIFY_TOKEN.encode()):
+        return PlainTextResponse(challenge)
+    raise HTTPException(403, "Verification failed")
 
 
-# ══════════════════════════════════════════════════════════
-# 2. Webhook Receiver (POST)
-# ══════════════════════════════════════════════════════════
 @app.post("/webhook")
 async def receive_webhook(request: Request):
-    body = await request.json()
-    print("\n🔴 PAYLOAD RECEIVED:", json.dumps(body, indent=2))
-
+    body = await request.body()
+    if not signature_ok(body, request.headers.get("x-hub-signature-256")):
+        raise HTTPException(403, "Invalid signature")
     try:
-        obj = body.get("object")
-        if obj == "whatsapp_business_account":
-            await handle_whatsapp(body)
-        elif obj == "page":
-            await handle_facebook(body)
-    except Exception as e:
-        print(f"❌ CRITICAL ERROR: {type(e).__name__}: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
+        payload = json.loads(body)
+    except ValueError:
+        raise HTTPException(400, "Invalid body")
+    if isinstance(payload, dict):
+        await request.app.state.webhook.handle(payload)
     return {"status": "ok"}
 
 
-# ══════════════════════════════════════════════════════════
-# 3. WhatsApp Handler
-# ══════════════════════════════════════════════════════════
-async def handle_whatsapp(payload: dict):
-    for entry in payload.get("entry", []):
-        for change in entry.get("changes", []):
-            value = change.get("value", {})
-            if "messages" not in value: continue
-            contacts = value.get("contacts", [])
-            messages = value.get("messages", [])
-            for msg in messages:
-                if msg.get("type") != "text": continue
-                sender_phone = msg.get("from")
-                text = msg.get("text", {}).get("body", "")
-                message_id = msg.get("id")
-                contact_name = sender_phone
-                for contact in contacts:
-                    if contact.get("wa_id") == sender_phone:
-                        contact_name = contact.get("profile", {}).get("name", sender_phone)
-                        break
-                await save_whatsapp_message(sender_phone, contact_name, text, message_id, False)
-
-
-async def save_whatsapp_message(phone: str, name: str, text: str, message_id: str = None, from_me: bool = False, sender_id: str = None):
-    org_id = await get_org_id_for_whatsapp()
-    conv_res = supabase.table("whatsapp_conversations").select("id").eq("customer_phone", phone).execute()
-    
-    if conv_res.data:
-        conversation_id = conv_res.data[0]["id"]
-        if org_id:
-            try: supabase.table("whatsapp_conversations").update({"org_id": org_id}).eq("id", conversation_id).is_("org_id", "null").execute()
-            except: pass
-    else:
-        new_conv = supabase.table("whatsapp_conversations").insert({
-            "customer_phone": phone, "customer_name": name, "last_message_preview": text[:100],
-            "last_message_at": datetime.now(timezone.utc).isoformat(), "status": "open",
-            "org_id": org_id, "phone_number_id": WA_PHONE_ID,
-        }).execute()
-        conversation_id = new_conv.data[0]["id"]
-
-    supabase.table("whatsapp_conversations").update({
-        "last_message_preview": text[:100], "last_message_at": datetime.now(timezone.utc).isoformat(),
-    }).eq("id", conversation_id).execute()
-
-    msg_payload = {
-        "conversation_id": conversation_id, "message_id": message_id, "from_me": from_me,
-        "content": text, "message_type": "text", "timestamp": datetime.now(timezone.utc).isoformat(), "org_id": org_id,
-    }
-    if sender_id: msg_payload["sender_id"] = sender_id
-
-    if message_id: supabase.table("whatsapp_messages").upsert(msg_payload, on_conflict="message_id").execute()
-    else: supabase.table("whatsapp_messages").insert(msg_payload).execute()
-    print(f"✅ WA: Saved {'outgoing' if from_me else 'incoming'} for {phone}")
-
-
-# ══════════════════════════════════════════════════════════
-# 4. Facebook Handler
-# ══════════════════════════════════════════════════════════
-async def handle_facebook(payload: dict):
-    for entry in payload.get("entry", []):
-        for messaging in entry.get("messaging", []):
-            sender = messaging.get("sender", {}).get("id")
-            recipient = messaging.get("recipient", {}).get("id")
-            message = messaging.get("message", {})
-            if not message: continue
-            
-            text = message.get("text", "")
-            message_id = message.get("mid")
-            is_echo = message.get("is_echo", False)
-            if not text and message.get("attachments"): text = "[مرفق / صورة]"
-
-            if is_echo:
-                await save_facebook_message(recipient, "Agent", text, message_id, True)
-            else:
-                # بنجيب اسم العميل الحقيقي من فيسبوك
-                real_name = await get_fb_user_name(sender)
-                await save_facebook_message(sender, real_name, text, message_id, False)
-
-
-async def save_facebook_message(psid: str, name: str, text: str, message_id: str = None, from_me: bool = False, sender_id: str = None):
-    if not FB_PAGE_ID: raise Exception("FB_PAGE_ID is missing in .env")
-    org_id = await get_org_id_for_facebook()
-    
-    conv_res = supabase.table("facebook_conversations").select("id, customer_name").eq("psid", psid).execute()
-    
-    if conv_res.data:
-        conversation_id = conv_res.data[0]["id"]
-        current_name = conv_res.data[0].get("customer_name", "")
-        update_data = {}
-        
-        # لو الـ org_id ناقص نحدثه، ولو الاسم قديم نحدثه بالاسم الحقيقي
-        if org_id and conv_res.data[0].get("org_id") is None: update_data["org_id"] = org_id
-        if name and name != "عميل فيسبوك" and (current_name == "عميل فيسبوك" or not current_name): 
-            update_data["customer_name"] = name
-        
-        if update_data:
-            try: supabase.table("facebook_conversations").update(update_data).eq("id", conversation_id).execute()
-            except: pass
-    else:
-        new_conv = supabase.table("facebook_conversations").insert({
-            "page_id": FB_PAGE_ID, "psid": psid, "customer_name": name, "last_message_preview": text[:100],
-            "last_message_at": datetime.now(timezone.utc).isoformat(), "status": "open", "org_id": org_id,
-        }).execute()
-        conversation_id = new_conv.data[0]["id"]
-
-    supabase.table("facebook_conversations").update({
-        "last_message_preview": text[:100], "last_message_at": datetime.now(timezone.utc).isoformat(),
-    }).eq("id", conversation_id).execute()
-
-    msg_payload = {
-        "conversation_id": conversation_id, "message_id": message_id, "from_me": from_me,
-        "content": text, "timestamp": datetime.now(timezone.utc).isoformat(), "org_id": org_id,
-    }
-    if sender_id: msg_payload["sender_id"] = sender_id
-
-    if message_id: supabase.table("facebook_messages").upsert(msg_payload, on_conflict="message_id").execute()
-    else: supabase.table("facebook_messages").insert(msg_payload).execute()
-    print(f"✅ FB: Saved {'outgoing' if from_me else 'incoming'} for {psid} (name: {name})")
-
-
-# ══════════════════════════════════════════════════════════
-# 5. Send Endpoints (عشان نبعت من Flutter)
-# ══════════════════════════════════════════════════════════
+# ── Sending ────────────────────────────────────────────────────────────────
 class SendRequest(BaseModel):
-    phone: str
-    text: str
-    agent_id: str | None = None
+    phone: str | None = None  # phone number, or the Messenger id for Facebook
+    conversation_id: uuid.UUID | None = None
+    text: str = Field(min_length=1, max_length=4096)
+
+
+async def _send_text(request: Request, who: Caller, channel: str, req: SendRequest) -> dict:
+    store, meta = request.app.state.store, request.app.state.meta
+    text = req.text.strip()
+    if not text:
+        raise HTTPException(422, "الرسالة فاضية.")
+    if channel == "facebook" and len(text) > 2000:
+        raise HTTPException(422, "رسالة فيسبوك أقصاها 2000 حرف.")
+    c = await _conversation(store, who, channel, req.phone, str(req.conversation_id) if req.conversation_id else None)
+    if channel == "whatsapp":
+        message_id = await meta.wa_text(_wa_contact(c), text)
+    else:
+        message_id = await meta.fb_text(c["contact"], text)
+    return await _saved(store, who, channel, c, message_id, text)
 
 
 @app.post("/send")
-async def send_whatsapp_message(req: SendRequest):
-    try:
-        url = f"https://graph.facebook.com/{WA_API_VERSION}/{WA_PHONE_ID}/messages"
-        headers = {"Authorization": f"Bearer {WA_TOKEN}", "Content-Type": "application/json"}
-        payload = {"messaging_product": "whatsapp", "to": req.phone, "type": "text", "text": {"body": req.text}}
-
-        async with httpx.AsyncClient() as client:
-            res = await client.post(url, headers=headers, json=payload)
-            if res.status_code != 200: raise Exception(f"Meta API Error: {res.text}")
-
-        meta_data = res.json()
-        meta_message_id = meta_data["messages"][0]["id"] if meta_data.get("messages") else None
-
-        try: await save_whatsapp_message(req.phone, "Agent", req.text, message_id=meta_message_id, from_me=True, sender_id=req.agent_id)
-        except Exception as save_err: print(f"⚠️ WA saved after send failed: {save_err}")
-
-        return {"success": True, "message": "تم الإرسال"}
-    except Exception as e:
-        print(f"❌ WA Send Error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+async def send_whatsapp(req: SendRequest, request: Request, who: Caller = Depends(writer)):
+    return await _send_text(request, who, "whatsapp", req)
 
 
 @app.post("/send/facebook")
-async def send_facebook_message(req: SendRequest):
-    try:
-        url = f"https://graph.facebook.com/{WA_API_VERSION}/me/messages"
-        params = {"access_token": FB_TOKEN}
-        payload = {"recipient": {"id": req.phone}, "messaging_type": "RESPONSE", "message": {"text": req.text}}
-
-        async with httpx.AsyncClient() as client:
-            res = await client.post(url, params=params, json=payload)
-            if res.status_code != 200: raise Exception(f"FB API Error: {res.text}")
-
-        meta_data = res.json()
-        meta_message_id = meta_data.get("message_id")
-
-        try: await save_facebook_message(req.phone, "Agent", req.text, message_id=meta_message_id, from_me=True, sender_id=req.agent_id)
-        except Exception as save_err: print(f"⚠️ FB saved after send failed: {save_err}")
-
-        return {"success": True, "message": "تم الإرسال"}
-    except Exception as e:
-        print(f"❌ FB Send Error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+async def send_facebook(req: SendRequest, request: Request, who: Caller = Depends(writer)):
+    return await _send_text(request, who, "facebook", req)
 
 
-# ══════════════════════════════════════════════════════════
-# 6. Reply to Comment
-# ══════════════════════════════════════════════════════════
+_BLOCKED = {"text/html", "image/svg+xml", "application/xhtml+xml", "application/javascript", "text/javascript"}
+_WA_LIMIT_MB = {"image": 5, "video": 16, "audio": 16, "document": 25}
+
+
+@app.post("/send/media")
+async def send_media(
+    request: Request, who: Caller = Depends(writer), channel: str = Form(pattern="^(whatsapp|facebook)$"),
+    conversation_id: uuid.UUID = Form(), caption: str = Form("", max_length=1024), file: UploadFile = File(),
+):
+    store, meta = request.app.state.store, request.app.state.meta
+    c = await _conversation(store, who, channel, None, str(conversation_id))
+    mime = (file.content_type or "application/octet-stream").split(";")[0].strip().lower()
+    name = re.sub(r"[\x00-\x1f\"\\/]", "_", file.filename or "file")[-120:]
+    if mime in _BLOCKED:
+        raise HTTPException(415, "نوع الملف ده مش مسموح.")
+    kind = wa_kind(mime) if channel == "whatsapp" else fb_kind(mime)
+    limit = _WA_LIMIT_MB[kind] if channel == "whatsapp" else (8 if kind == "image" else 25)
+    data = await file.read(limit * 1024 * 1024 + 1)
+    if not data:
+        raise HTTPException(422, "الملف فاضي.")
+    if len(data) > limit * 1024 * 1024:
+        raise HTTPException(413, f"الملف كبير. الأقصى {limit} ميجا.")
+
+    caption = caption.strip()
+    shown = "file" if kind == "document" else kind
+    item = {"type": shown, "mime": mime, "name": name, "size": len(data), "state": "ready",
+            "path": f"{c['org_id'] or who.orgs[0]}/{c['conversation_id']}/{uuid.uuid4()}{extension(name, mime)}"}
+    await store.upload(item["path"], data, mime)
+    if channel == "whatsapp":
+        message_id = await meta.wa_file(_wa_contact(c), data, mime, name, caption)
+        separate = caption if kind == "audio" else ""
+        shown_text = "" if separate else caption
+    else:
+        message_id = await meta.fb_file(c["contact"], data, mime, name)
+        separate, shown_text = caption, ""  # Messenger has no captions
+    result = await _saved(store, who, channel, c, message_id, shown_text, type=shown, attachments=[item])
+    if separate:
+        try:
+            text_id = await (meta.wa_text(_wa_contact(c), separate) if channel == "whatsapp" else meta.fb_text(c["contact"], separate))
+            await _saved(store, who, channel, c, text_id, separate)
+        except (MetaError, httpx.HTTPError) as e:
+            log.error("File sent, caption not sent: %s", type(e).__name__)
+            result["warning"] = "الملف اتبعت، بس الكلام اللي معاه ماتبعتش."
+    return result
+
+
+# ── Facebook page ──────────────────────────────────────────────────────────
+class CommentReply(BaseModel):
+    comment_id: str = Field(pattern=r"^\d{1,30}(_\d{1,30})?$")
+    text: str = Field(min_length=1, max_length=4000)
+
+
 @app.post("/reply-comment")
-async def reply_to_comment(request: Request):
+async def reply_to_comment(req: CommentReply, request: Request, who: Caller = Depends(writer)):
+    store = request.app.state.store
+    if await store.comment_org(req.comment_id) not in who.orgs:
+        raise HTTPException(404, "التعليق مش موجود.")
+    await request.app.state.meta.fb_reply_comment(req.comment_id, req.text.strip())
     try:
-        body = await request.json()
-        comment_id = body.get("comment_id")
-        text = body.get("text")
-        agent_id = body.get("agent_id")
-        if not comment_id or not text: raise HTTPException(status_code=400, detail="comment_id and text are required")
-
-        url = f"https://graph.facebook.com/{WA_API_VERSION}/{comment_id}/comments"
-        params = {"message": text, "access_token": FB_TOKEN}
-
-        async with httpx.AsyncClient() as client:
-            res = await client.post(url, params=params)
-            if res.status_code != 200: raise Exception(f"FB Reply Error: {res.text}")
-
-        update_payload = {"is_replied": True, "replied_at": datetime.now(timezone.utc).isoformat()}
-        if agent_id: update_payload["replied_by"] = agent_id
-
-        supabase.table("social_comments").update(update_payload).eq("comment_id", comment_id).execute()
-        return {"success": True, "message": "تم الرد"}
-    except HTTPException: raise
-    except Exception as e:
-        print(f"❌ Reply Error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        await store.update_comment(req.comment_id, {
+            "is_replied": True, "replied_by": who.id, "replied_at": datetime.now(timezone.utc).isoformat()})
+    except (StoreError, httpx.HTTPError) as e:
+        log.error("Comment answered but not marked: %s", e)
+    return {"success": True}
 
 
-# ══════════════════════════════════════════════════════════
-# 7. Fetch Posts
-# ══════════════════════════════════════════════════════════
 @app.get("/posts")
-async def get_posts(limit: int = 20):
-    if not FB_PAGE_ID or not FB_TOKEN: return {"data": []}
-    url = f"https://graph.facebook.com/{WA_API_VERSION}/{FB_PAGE_ID}/posts"
-    params = {"fields": "id,message,full_picture,created_time,permalink_url", "limit": limit, "access_token": FB_TOKEN}
-    try:
-        async with httpx.AsyncClient() as client:
-            res = await client.get(url, params=params)
-            if res.status_code != 200: return {"data": []}
-            return res.json()
-    except: return {"data": []}
+async def get_posts(request: Request, limit: int = Query(20, ge=1, le=50), who: Caller = Depends(caller)):
+    if await request.app.state.store.org("facebook", config.FB_PAGE_ID) not in who.orgs:
+        raise HTTPException(403, "حسابك مالوش صلاحية على الصفحة.")
+    return {"data": await request.app.state.meta.fb_posts(limit)}
 
 
-# ══════════════════════════════════════════════════════════
-# 8. Admin: تصليح الصفوف القديمة اللي org_id بتاعها NULL
-# ══════════════════════════════════════════════════════════
-@app.post("/admin/fix-null-org-ids")
-async def fix_null_org_ids():
-    try:
-        fb_org = await get_org_id_for_facebook()
-        wa_org = await get_org_id_for_whatsapp()
-        result = {"fb_org_id": fb_org, "wa_org_id": wa_org, "fb_conversations_fixed": 0, "fb_messages_fixed": 0, "wa_conversations_fixed": 0, "wa_messages_fixed": 0}
-
-        if fb_org:
-            r1 = supabase.table("facebook_conversations").update({"org_id": fb_org}).is_("org_id", "null").execute()
-            result["fb_conversations_fixed"] = len(r1.data)
-            r2 = supabase.table("facebook_messages").update({"org_id": fb_org}).is_("org_id", "null").execute()
-            result["fb_messages_fixed"] = len(r2.data)
-
-        if wa_org:
-            r3 = supabase.table("whatsapp_conversations").update({"org_id": wa_org}).is_("org_id", "null").execute()
-            result["wa_conversations_fixed"] = len(r3.data)
-            r4 = supabase.table("whatsapp_messages").update({"org_id": wa_org}).is_("org_id", "null").execute()
-            result["wa_messages_fixed"] = len(r4.data)
-
-        return {"success": True, "result": result}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-# ══════════════════════════════════════════════════════════
-# 9. Health Check
-# ══════════════════════════════════════════════════════════
 @app.get("/health")
-def health():
-    return {"status": "ok", "env_check": {"FB_PAGE_ID": bool(FB_PAGE_ID), "FB_TOKEN": bool(FB_TOKEN)}}
-
 @app.get("/")
-def root():
-    return {"message": "Server is running! 🚀"}
+def health():
+    return {"status": "ok"}

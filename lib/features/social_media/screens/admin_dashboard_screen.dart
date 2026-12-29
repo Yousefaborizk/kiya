@@ -1,5 +1,6 @@
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
-import '../services/whatsapp_service.dart';
+import '../../messaging/services/messaging_service.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -9,25 +10,25 @@ class AdminDashboardScreen extends StatefulWidget {
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
-  final _service = WhatsAppService();
+  final _service = MessagingService();
   late Future<List<dynamic>> _statsFuture;
 
   @override
   void initState() {
     super.initState();
-    _statsFuture = _service.getAdminStats();
+    _statsFuture = _service.agentStats();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('لوحة تحكم الموظفين (الواتساب)'),
+        title: Text('inbox_team_stats'.tr()),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () =>
-                setState(() => _statsFuture = _service.getAdminStats()),
+                setState(() => _statsFuture = _service.agentStats()),
           )
         ],
       ),
@@ -39,12 +40,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           }
           if (snapshot.hasError) {
             return Center(
-                child: Text('حدث خطأ: ${snapshot.error}',
+                child: Text('inbox_load_error'.tr(),
                     style: const TextStyle(color: Colors.red)));
           }
           if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return const Center(
-                child: Text('لا توجد إحصائيات متاحة حتى الآن.'));
+            return Center(
+                child: Text('inbox_no_stats'.tr()));
           }
 
           final stats = snapshot.data!;
@@ -70,7 +71,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               child: Icon(Icons.support_agent,
                                   color: Colors.white)),
                           const SizedBox(width: 12),
-                          Text(agent['agent_name'] ?? 'موظف',
+                          Text(agent['agent_name'] ?? '',
                               style: const TextStyle(
                                   fontSize: 18, fontWeight: FontWeight.bold)),
                         ],
@@ -79,12 +80,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _buildStatItem('محادثات مسندة',
+                          _buildStatItem('inbox_stat_assigned'.tr(),
                               agent['total_assigned'].toString(), Colors.blue),
-                          _buildStatItem('محادثات مفتوحة',
+                          _buildStatItem('inbox_stat_open'.tr(),
                               agent['open_assigned'].toString(), Colors.orange),
                           _buildStatItem(
-                              'رسائل مرسلة',
+                              'inbox_stat_sent'.tr(),
                               agent['total_messages_sent'].toString(),
                               Colors.green),
                         ],

@@ -46,3 +46,6 @@ app.*.map.json
 .env
 *.env
 .env.*
+!whatsapp-server/.env.example
+__pycache__/
+.pytest_cache/
