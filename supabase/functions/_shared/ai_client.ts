@@ -1,259 +1,161 @@
-// ============================================
-// AI CLIENT — Groq (primary) + OpenRouter (fallback)
-// ============================================
+// One JSON answer from the cheapest AI provider that is available right now.
+// Every provider speaks the OpenAI chat format. Free plans are limited per model,
+// so a limited model rests until its limit resets while the next one takes over.
+import { safeJsonParse, sleep } from './core.ts';
 
-import { safeJsonParse } from './core.ts';
+export type Tier = 'fast' | 'quality';
 
-export interface AIMessage {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
+export interface AIUsage {
+  requests: number;
+  tokens: number;
 }
 
-export interface AIOptions {
-  temperature?: number;
-  maxTokens?: number;
-  jsonMode?: boolean;
-}
-
-export interface AIResult {
-  text: string;
-  provider: 'groq' | 'openrouter';
-  latencyMs: number;
-}
-
-function isRetryable(err: Error): boolean {
-  const msg = err.message;
-  if (/\b(429|500|502|503|504)\b/.test(msg)) return true;
-  if (/timeout|timed out|fetch failed|network|aborted|econnreset/i.test(msg)) {
-    return true;
+/** No provider can answer now. Nothing is wrong with the request: try again later. */
+export class AIUnavailableError extends Error {
+  constructor(public retryAfterSec: number, public limited: boolean, detail: string) {
+    super(`No AI provider is available: ${detail}`);
+    this.name = 'AIUnavailableError';
   }
-  return false;
 }
 
-async function withRetry<T>(
-  fn: () => Promise<T>,
-  label: string,
-  attempts = 3,
-  baseDelayMs = 2000,
-): Promise<T> {
-  let lastErr: Error | null = null;
-
-  for (let i = 0; i < attempts; i++) {
-    try {
-      return await fn();
-    } catch (err) {
-      lastErr = err instanceof Error ? err : new Error(String(err));
-      const retryable = isRetryable(lastErr);
-      const isLast = i === attempts - 1;
-
-      if (!retryable || isLast) throw lastErr;
-
-      const is429 = /429/.test(lastErr.message);
-      const delay = is429
-        ? Math.max(5000, baseDelayMs * Math.pow(2, i))
-        : baseDelayMs * Math.pow(2, i);
-
-      console.warn(
-        `[AI] ${label} attempt ${i + 1}/${attempts} failed, retrying in ${delay}ms: ${lastErr.message}`,
-      );
-      await new Promise((r) => setTimeout(r, delay));
-    }
-  }
-
-  throw lastErr ?? new Error(`${label} failed after ${attempts} attempts`);
+interface Provider {
+  name: string;
+  url: string;
+  key: string;
+  model: string;
+  groq?: boolean;
 }
 
-function _repairTruncatedJson(text: string): string | null {
-  let depth = 0;
-  let inString = false;
-  let escape = false;
-  let lastValidIdx = -1;
+const GROQ = 'https://api.groq.com/openai/v1/chat/completions';
+const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+const OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions';
 
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (escape) { escape = false; continue; }
-    if (ch === '\\') { escape = true; continue; }
-    if (ch === '"') { inString = !inString; continue; }
-    if (inString) continue;
+const REQUEST_TIMEOUT_MS = 25_000;
+const MAX_WAIT_SEC = 25;
 
-    if (ch === '{' || ch === '[') depth++;
-    if (ch === '}' || ch === ']') {
-      depth--;
-      if (depth === 0) lastValidIdx = i;
-    }
-  }
+/** Provider name → when it may be used again. Lives as long as the worker does. */
+const restingUntil = new Map<string, { at: number; limited: boolean }>();
 
-  if (depth === 0 && lastValidIdx === text.length - 1) return null;
-
-  let truncated = lastValidIdx >= 0 ? text.slice(0, lastValidIdx + 1) : text;
-  const stack: string[] = [];
-  inString = false;
-  escape = false;
-  for (let i = 0; i < truncated.length; i++) {
-    const ch = truncated[i];
-    if (escape) { escape = false; continue; }
-    if (ch === '\\') { escape = true; continue; }
-    if (ch === '"') { inString = !inString; continue; }
-    if (inString) continue;
-
-    if (ch === '{') stack.push('}');
-    else if (ch === '[') stack.push(']');
-    else if (ch === '}' || ch === ']') stack.pop();
-  }
-
-  if (inString) truncated += '"';
-  truncated = truncated.replace(/,\s*$/, '');
-
-  while (stack.length > 0) truncated += stack.pop();
-
-  return truncated;
+export function resetProviders() {
+  restingUntil.clear();
 }
 
-export class AIClient {
-  private groqKey: string | null;
-  private openRouterKey: string | null;
-
-  private static readonly GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-  private static readonly GROQ_MODEL = 'openai/gpt-oss-120b';
-
-  private static readonly OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-  private static readonly OPENROUTER_MODEL = 'meta-llama/llama-3.3-70b-instruct:free';
-
-  private static readonly DEFAULT_TIMEOUT_MS = 45_000;
-
-  constructor() {
-    this.groqKey = Deno.env.get('GROQ_API_KEY') ?? null;
-    this.openRouterKey = Deno.env.get('OPENROUTER_API_KEY') ?? null;
-
-    if (!this.groqKey && !this.openRouterKey) {
-      throw new Error('No AI provider configured. Set GROQ_API_KEY or OPENROUTER_API_KEY.');
-    }
+function providers(tier: Tier): Provider[] {
+  const groq = Deno.env.get('GROQ_API_KEY');
+  const google = Deno.env.get('GOOGLE_AI_KEY');
+  const openrouter = Deno.env.get('OPENROUTER_API_KEY');
+  const small = { name: 'groq-20b', url: GROQ, key: groq!, model: 'openai/gpt-oss-20b', groq: true };
+  const large = { name: 'groq-120b', url: GROQ, key: groq!, model: 'openai/gpt-oss-120b', groq: true };
+  const list: Provider[] = groq ? (tier === 'fast' ? [small, large] : [large, small]) : [];
+  if (google) {
+    list.push({
+      name: 'gemini',
+      url: GEMINI,
+      key: google,
+      model: Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite',
+    });
   }
+  if (openrouter) {
+    // Picks any free model that is up, so it does not break when one is retired.
+    list.push({ name: 'openrouter', url: OPENROUTER, key: openrouter, model: 'openrouter/free' });
+  }
+  return list;
+}
 
-  async chat(messages: AIMessage[], opts: AIOptions = {}): Promise<AIResult> {
-    const start = Date.now();
-    const errors: string[] = [];
+function rest(name: string, seconds: number, limited: boolean) {
+  restingUntil.set(name, { at: Date.now() + seconds * 1000, limited });
+}
 
-    if (this.groqKey) {
+/** Seconds from the retry-after header, or from "try again in 1m2.5s". */
+export function retryAfterSeconds(header: string | null, body: string): number {
+  const fromHeader = Number(header);
+  if (header && Number.isFinite(fromHeader)) return Math.max(1, fromHeader);
+  const m = body.match(/(?:try again|retry) in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)s)?/i);
+  const total = m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0;
+  return total > 0 ? Math.ceil(total) : 60;
+}
+
+export async function askJson<T>(
+  args: {
+    system: string;
+    user: string;
+    tier: Tier;
+    maxTokens: number;
+    temperature?: number;
+    /** Do not start or wait past this time (ms since epoch). */
+    deadline: number;
+    usage: AIUsage;
+    /** Answers that fail this check are treated as bad and the next provider is asked. */
+    valid: (data: T) => boolean;
+  },
+): Promise<{ data: T; provider: string }> {
+  const all = providers(args.tier);
+  if (all.length === 0) throw new Error('No AI key is configured');
+  let lastProblem = '';
+  const gaveBadAnswer = new Set<string>();
+
+  for (;;) {
+    for (const p of all) {
+      if (gaveBadAnswer.has(p.name)) continue;
+      if ((restingUntil.get(p.name)?.at ?? 0) > Date.now()) continue;
+      const left = args.deadline - Date.now();
+      if (left < 3_000) throw new AIUnavailableError(1, false, 'out of time');
+      args.usage.requests++;
       try {
-        const text = await withRetry(() => this._callGroq(messages, opts), 'groq');
-        return { text, provider: 'groq', latencyMs: Date.now() - start };
-      } catch (err) {
-        const msg = (err as Error).message;
-        console.warn(`[AI] Groq failed: ${msg}`);
-        errors.push(`groq: ${msg}`);
-      }
-    }
-
-    if (this.openRouterKey) {
-      try {
-        const text = await withRetry(() => this._callOpenRouter(messages, opts), 'openrouter');
-        return { text, provider: 'openrouter', latencyMs: Date.now() - start };
-      } catch (err) {
-        const msg = (err as Error).message;
-        console.error(`[AI] OpenRouter failed: ${msg}`);
-        errors.push(`openrouter: ${msg}`);
-      }
-    }
-
-    throw new Error(`All AI providers failed. ${errors.join(' | ')}`);
-  }
-
-  async chatJSON<T = unknown>(messages: AIMessage[], opts: AIOptions = {}): Promise<{ data: T; provider: string; latencyMs: number }> {
-    const result = await this.chat(messages, { ...opts, jsonMode: true });
-
-    let cleanedText = result.text.trim();
-    const jsonMatch = cleanedText.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
-    if (jsonMatch) cleanedText = jsonMatch[0];
-
-    try {
-      const data = safeJsonParse<T>(cleanedText);
-      return { data, provider: result.provider, latencyMs: result.latencyMs };
-    } catch (err) {
-      const repaired = _repairTruncatedJson(cleanedText);
-      if (repaired) {
-        try {
-          const data = safeJsonParse<T>(repaired);
-          console.warn('[AI] JSON was truncated — auto-repaired successfully');
-          return { data, provider: result.provider, latencyMs: result.latencyMs };
-        } catch {
-          // Ignore repair failure
+        const res = await fetch(p.url, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: p.model,
+            messages: [
+              { role: 'system', content: args.system },
+              { role: 'user', content: args.user },
+            ],
+            temperature: args.temperature ?? 0.2,
+            response_format: { type: 'json_object' },
+            ...(p.groq
+              ? { max_completion_tokens: args.maxTokens, reasoning_effort: 'low', include_reasoning: false }
+              // Other models may think before answering, and that counts too.
+              : { max_tokens: args.maxTokens * 2 }),
+          }),
+          signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, left)),
+        });
+        if (!res.ok) {
+          const body = (await res.text()).slice(0, 500);
+          lastProblem = `${p.name} ${res.status}`;
+          console.warn(JSON.stringify({ message: 'AI provider refused', provider: p.name, status: res.status, body }));
+          if (res.status === 429) rest(p.name, retryAfterSeconds(res.headers.get('retry-after'), body), true);
+          // A wrong key, no credit or a retired model does not fix itself in a minute.
+          else if ([401, 402, 403, 404].includes(res.status)) rest(p.name, 3600, false);
+          else if (res.status >= 500) rest(p.name, 20, false);
+          else gaveBadAnswer.add(p.name);
+          continue;
         }
+        const json = await res.json();
+        args.usage.tokens += Number(json.usage?.total_tokens ?? 0);
+        const data = safeJsonParse<T>(json.choices?.[0]?.message?.content ?? '');
+        if (args.valid(data)) return { data, provider: p.name };
+        lastProblem = `${p.name}: unusable answer`;
+        gaveBadAnswer.add(p.name);
+      } catch (err) {
+        const e = err as Error;
+        lastProblem = `${p.name}: ${e.message}`;
+        console.warn(JSON.stringify({ message: 'AI provider failed', provider: p.name, error: e.message }));
+        if (e.name === 'TimeoutError' || e instanceof TypeError) rest(p.name, 20, false);
+        else gaveBadAnswer.add(p.name);
       }
-      console.error('[AI] JSON parse failed. Raw:', result.text.slice(0, 500));
-      throw new Error(`AI returned invalid JSON: ${(err as Error).message}. First 200 chars: ${result.text.slice(0, 200)}`);
-    }
-  }
-
-  private async _callGroq(messages: AIMessage[], opts: AIOptions): Promise<string> {
-    const body: Record<string, unknown> = {
-      model: AIClient.GROQ_MODEL,
-      messages,
-      temperature: opts.temperature ?? 0.3,
-      max_tokens: opts.maxTokens ?? 3000,
-      stream: false,
-    };
-
-    if (opts.jsonMode) body.response_format = { type: 'json_object' };
-
-    const res = await fetch(AIClient.GROQ_URL, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${this.groqKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(AIClient.DEFAULT_TIMEOUT_MS),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`Groq ${res.status}: ${errText.slice(0, 200)}`);
     }
 
-    const data = await res.json();
-    const text = data.choices?.[0]?.message?.content;
-    if (!text || typeof text !== 'string') throw new Error('Groq returned empty response');
-    return text;
-  }
-
-  private async _callOpenRouter(messages: AIMessage[], opts: AIOptions): Promise<string> {
-    const body: Record<string, unknown> = {
-      model: AIClient.OPENROUTER_MODEL,
-      messages,
-      temperature: opts.temperature ?? 0.3,
-      max_tokens: opts.maxTokens ?? 3000,
-    };
-
-    if (opts.jsonMode) body.response_format = { type: 'json_object' };
-
-    const res = await fetch(AIClient.OPENROUTER_URL, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${this.openRouterKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://kiya-lighting.com',
-        'X-Title': 'KIYA LIGHTING Hunter',
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(AIClient.DEFAULT_TIMEOUT_MS),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`OpenRouter ${res.status}: ${errText.slice(0, 200)}`);
+    const usable = all.filter((p) => !gaveBadAnswer.has(p.name));
+    if (usable.length === 0) throw new Error(`Every AI provider gave an unusable answer. Last: ${lastProblem}`);
+    const next = usable
+      .map((p) => restingUntil.get(p.name) ?? { at: Date.now(), limited: false })
+      .reduce((a, b) => (b.at < a.at ? b : a));
+    const waitSec = Math.max(1, Math.ceil((next.at - Date.now()) / 1000));
+    if (waitSec > MAX_WAIT_SEC || Date.now() + waitSec * 1000 > args.deadline - 5_000) {
+      const limited = usable.some((p) => restingUntil.get(p.name)?.limited);
+      throw new AIUnavailableError(waitSec, limited, lastProblem);
     }
-
-    const data = await res.json();
-    const text = data.choices?.[0]?.message?.content;
-    if (!text || typeof text !== 'string') throw new Error('OpenRouter returned empty response');
-    return text;
+    await sleep(waitSec * 1000);
   }
-}
-
-let _shared: AIClient | null = null;
-
-export function getAIClient(): AIClient {
-  if (!_shared) _shared = new AIClient();
-  return _shared;
 }

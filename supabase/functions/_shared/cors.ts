@@ -26,9 +26,10 @@ export function successResponse(
   });
 }
 
-export function errorResponse(message: string, status = 500): Response {
+/** [code] lets the app show the reason in the user's language. */
+export function errorResponse(message: string, status = 500, code?: string): Response {
   return new Response(
-    JSON.stringify({ success: false, error: message }),
+    JSON.stringify({ success: false, error: message, ...(code ? { code } : {}) }),
     {
       status,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
