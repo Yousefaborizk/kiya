@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../crm/models/crm_models.dart';
+import '../../crm/widgets/convert_dialog.dart';
 import '../../messaging/models/chat_models.dart';
 import '../../messaging/screens/chat_screen.dart';
 
@@ -10,6 +12,12 @@ class FacebookChatScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ChatScreen(
         conversation: conversation,
-        extraActions: const [],
+        extraActions: [
+          ConversationCustomerButton(
+            source: LeadSource.facebook,
+            conversationId: conversation.id,
+            name: conversation.displayName,
+          ),
+        ],
       );
 }

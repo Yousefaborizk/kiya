@@ -130,6 +130,9 @@ const _menu = [
   _MenuGroup('nav_sales', [
     _MenuItem('nav_invoices', '/sales', Icons.receipt_long_outlined),
     _MenuItem('nav_customers', '/sales/customers', Icons.groups_outlined),
+    _MenuItem('nav_crm_pipeline', '/crm/pipeline', Icons.view_kanban_outlined),
+    _MenuItem('nav_crm_tasks', '/crm/tasks', Icons.task_alt),
+    _MenuItem('nav_crm_leads', '/crm/leads', Icons.person_search_outlined),
     _MenuItem('ai_business_hunter', '/ai-business-hunter', Icons.track_changes),
   ]),
   _MenuGroup('nav_group_products', [

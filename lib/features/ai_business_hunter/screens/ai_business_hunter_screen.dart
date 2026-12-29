@@ -8,6 +8,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../widgets/shared/app_bar_actions.dart';
 import '../../../widgets/shared/app_shell.dart';
 import '../data/hunter_repository.dart';
+import '../../crm/models/crm_models.dart';
+import '../../crm/widgets/convert_dialog.dart';
 import '../models/hunter_models.dart';
 
 final hunterRepoProvider =
@@ -796,6 +798,17 @@ class _LeadCard extends StatelessWidget {
                   ),
                 ],
                 const Spacer(),
+                LeadCustomerButton(
+                  customerId: lead.customerId,
+                  lead: CrmLead(
+                    source: LeadSource.hunter,
+                    id: lead.id,
+                    name: lead.companyName,
+                    website: lead.website,
+                    country: lead.country,
+                    details: lead.description,
+                  ),
+                ),
                 _LeadStatusButton(lead: lead, repo: repo),
               ],
             ),

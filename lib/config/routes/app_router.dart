@@ -22,6 +22,7 @@ import '../../features/admin/screens/user_form_screen.dart';
 import '../../features/admin/screens/users_screen.dart';
 import '../../features/ai_assistant/screens/ai_assistant_screen.dart';
 import '../../features/ai_business_hunter/screens/ai_business_hunter_screen.dart';
+import '../../features/crm/crm_routes.dart';
 import '../../features/finance/screens/expense_form_screen.dart';
 import '../../features/finance/screens/expenses_screen.dart';
 import '../../features/finance/screens/payments_screen.dart';
@@ -361,7 +362,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'new',
                 name: 'invoice-new',
-                builder: (context, state) => const InvoiceFormScreen(),
+                builder: (context, state) => InvoiceFormScreen(
+                  customerId: state.uri.queryParameters['customer'],
+                  dealId: state.uri.queryParameters['deal'],
+                ),
               ),
               GoRoute(
                 path: 'customers',
@@ -398,6 +402,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+
+          // ════════════════════════════════════════════
+          // CRM: pipeline, tasks, leads
+          // ════════════════════════════════════════════
+          ...crmRoutes,
 
           // ════════════════════════════════════════════
           // PAYMENTS & EXPENSES
@@ -543,7 +552,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/facebook-inbox',
             name: 'facebook-inbox',
-            builder: (context, state) => const FacebookInboxScreen(),
+            builder: (context, state) => AppPage(
+              route: '/facebook-inbox',
+              title: 'social_facebook'.tr(),
+              body: const FacebookInboxScreen(),
+            ),
           ),
           GoRoute(
             path: '/whatsapp-admin',
